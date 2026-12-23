@@ -1,0 +1,1204 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>🎄 我的圣诞树</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    height: 100%; margin: 0; overflow: hidden;
+    background: radial-gradient(circle at 50% 0%, #0e2a45 0%, #061020 45%, #02060d 100%);
+    font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    color: #e8f4ff;
+    user-select: none;
+  }
+
+  /* ---------- 舞台 ---------- */
+  .stage { position: fixed; inset: 0; }
+  #cv { position: absolute; inset: 0; display: block; }
+  #nodes { position: absolute; inset: 0; pointer-events: none; }
+
+  /* ---------- 标题 ---------- */
+  .hint {
+    position: fixed; top: 18px; left: 50%; transform: translateX(-50%);
+    font-size: 13px; letter-spacing: .5px;
+    color: rgba(190, 225, 255, .55);
+    white-space: nowrap; pointer-events: none;
+    text-shadow: 0 0 20px rgba(80, 200, 255, .3);
+    z-index: 10;
+  }
+
+  /* ---------- 树上的礼物节点 ---------- */
+  .node {
+    position: absolute;
+    width: 50px; height: 50px;
+    margin: -25px 0 0 -25px;
+    padding: 0; border: none; background: none;
+    cursor: pointer;
+    pointer-events: auto;
+    will-change: transform;
+  }
+  .node .wrap {
+    display: block; width: 100%; height: 100%;
+    animation: floaty 3.4s ease-in-out infinite;
+  }
+  .node .ball {
+    position: relative;
+    display: flex; align-items: center; justify-content: center;
+    width: 100%; height: 100%;
+    border-radius: 50%;
+    font-size: 20px; line-height: 1;
+    background: radial-gradient(circle at 35% 28%,
+        rgba(255,255,255,.95), rgba(255,226,150,.55) 42%, rgba(206,72,72,.5) 100%);
+    box-shadow:
+      0 0 12px rgba(255,215,130,.8),
+      0 0 34px rgba(255,150,60,.35),
+      inset 0 0 12px rgba(255,255,255,.4);
+    transition: transform .28s cubic-bezier(.34,1.56,.64,1),
+                box-shadow .3s, background .4s;
+  }
+  .node:hover .ball {
+    transform: scale(1.18);
+    box-shadow:
+      0 0 22px rgba(255,235,160,1),
+      0 0 52px rgba(255,165,60,.65),
+      inset 0 0 14px rgba(255,255,255,.6);
+  }
+  .node.opened .ball {
+    background: radial-gradient(circle at 35% 28%,
+        rgba(255,255,255,.9), rgba(170,255,215,.45) 42%, rgba(40,150,100,.55) 100%);
+    box-shadow:
+      0 0 12px rgba(130,255,195,.75),
+      0 0 30px rgba(60,210,150,.35),
+      inset 0 0 12px rgba(255,255,255,.35);
+  }
+
+  /* --- 带图片的礼物球 --- */
+  .node .ball.has-img {
+    background: none;
+    overflow: hidden;
+    padding: 0;
+  }
+  .node .ball.has-img img {
+    width: 100%; height: 100%;
+    object-fit: cover;
+    display: block;
+    border-radius: 50%;
+  }
+  .node .ball.has-img::after {
+    content: '';
+    position: absolute; inset: 0;
+    border-radius: 50%;
+    box-shadow:
+      inset 0 0 0 2px rgba(255,255,255,.55),
+      inset 0 6px 12px rgba(255,255,255,.35);
+    pointer-events: none;
+  }
+  .node.opened .ball.has-img {
+    box-shadow:
+      0 0 14px rgba(130,255,195,.85),
+      0 0 36px rgba(60,210,150,.5);
+  }
+  .node.opened .ball.has-img::after {
+    box-shadow:
+      inset 0 0 0 2.5px rgba(130,255,195,.9),
+      inset 0 6px 12px rgba(255,255,255,.3);
+  }
+
+  @keyframes floaty {
+    0%, 100% { transform: translateY(0); }
+    50%      { transform: translateY(-5px); }
+  }
+
+  /* ---------- 底部控制条 ---------- */
+  .panel-wrap {
+    position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center; gap: 10px;
+    z-index: 20;
+    max-width: 96vw;
+  }
+
+  .preview-bar {
+    display: flex; align-items: center; gap: 10px;
+    padding: 6px 12px 6px 6px;
+    border-radius: 999px;
+    background: rgba(10, 26, 42, .78);
+    border: 1px solid rgba(120, 200, 255, .22);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 8px 30px rgba(0,0,0,.45);
+  }
+  .preview-bar[hidden] { display: none; }
+  .preview-bar img {
+    width: 44px; height: 44px;
+    border-radius: 50%;
+    object-fit: cover;
+    display: block;
+    box-shadow: 0 0 0 2px rgba(140, 230, 190, .55), 0 0 18px rgba(90, 220, 170, .4);
+  }
+  .preview-bar button {
+    padding: 8px 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 120, 120, .4);
+    background: rgba(255, 90, 90, .14);
+    color: #ffb3b3;
+    font-size: 12px;
+    cursor: pointer;
+    transition: background .2s;
+  }
+  .preview-bar button:hover { background: rgba(255, 90, 90, .28); }
+
+  .panel {
+    display: flex; gap: 10px; align-items: center;
+    padding: 10px;
+    border-radius: 999px;
+    background: rgba(10, 26, 42, .68);
+    border: 1px solid rgba(120, 200, 255, .18);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 10px 40px rgba(0,0,0,.5);
+    max-width: 96vw;
+  }
+  .panel input[type="text"] {
+    width: min(40vw, 210px);
+    padding: 11px 18px;
+    border-radius: 999px;
+    border: 1px solid rgba(140, 220, 255, .22);
+    background: rgba(255,255,255,.06);
+    color: #e8f4ff; font-size: 14px; outline: none;
+    transition: border-color .2s, box-shadow .2s;
+  }
+  .panel input[type="text"]:focus {
+    border-color: rgba(120, 255, 200, .6);
+    box-shadow: 0 0 0 3px rgba(90, 220, 170, .13);
+  }
+  .panel input[type="text"]::placeholder { color: rgba(200, 230, 255, .38); }
+  .panel button {
+    padding: 11px 20px;
+    border: none; border-radius: 999px;
+    background: linear-gradient(135deg, #33a874, #1a7a52);
+    color: #eafff4; font-size: 14px; font-weight: 600;
+    cursor: pointer; white-space: nowrap;
+    box-shadow: 0 4px 18px rgba(40,180,120,.35);
+    transition: transform .15s, box-shadow .25s, filter .25s;
+  }
+  .panel button:hover { transform: translateY(-2px); box-shadow: 0 8px 26px rgba(40,180,120,.55); filter: brightness(1.12); }
+  .panel button:active { transform: translateY(0) scale(.96); }
+
+  /* 图片按钮（覆盖上面的通用按钮样式） */
+  .panel .icon-btn {
+    width: 44px; height: 44px;
+    padding: 0;
+    border-radius: 50%;
+    background: rgba(255,255,255,.08);
+    border: 1px solid rgba(140, 220, 255, .28);
+    box-shadow: none;
+    color: #cfe9ff;
+    font-size: 18px;
+    display: flex; align-items: center; justify-content: center;
+    transition: transform .15s, background .2s, border-color .2s;
+  }
+  .panel .icon-btn:hover {
+    transform: translateY(-2px);
+    background: rgba(255,255,255,.16);
+    border-color: rgba(140, 220, 255, .55);
+    box-shadow: 0 4px 18px rgba(80, 180, 255, .25);
+    filter: none;
+  }
+
+  /* ---------- 礼物弹窗 ---------- */
+  .modal {
+    position: fixed; inset: 0; z-index: 50;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(2, 7, 16, .72);
+    backdrop-filter: blur(7px);
+    -webkit-backdrop-filter: blur(7px);
+    opacity: 0; pointer-events: none;
+    transition: opacity .32s ease;
+  }
+  .modal.show { opacity: 1; pointer-events: auto; }
+
+  .card {
+    max-width: 86vw; padding: 36px 44px;
+    text-align: center;
+    border-radius: 22px;
+    background: linear-gradient(160deg, #14324f, #08192a);
+    border: 1px solid rgba(120, 230, 180, .3);
+    box-shadow:
+      0 0 70px rgba(60, 220, 160, .22),
+      0 24px 70px rgba(0, 0, 0, .65);
+    transform: scale(.7) translateY(24px);
+    transition: transform .42s cubic-bezier(.34,1.56,.64,1);
+  }
+  .modal.show .card { transform: scale(1) translateY(0); }
+
+  .card .emoji {
+    font-size: 62px; line-height: 1;
+    filter: drop-shadow(0 0 22px rgba(255, 210, 120, .7));
+  }
+  .modal.show .emoji { animation: pop .62s cubic-bezier(.34,1.56,.64,1) both; }
+  .emoji[hidden] { display: none !important; }
+
+  .gift-img {
+    display: block;
+    margin: 0 auto;
+    max-width: min(280px, 68vw);
+    max-height: 250px;
+    border-radius: 14px;
+    object-fit: contain;
+    box-shadow:
+      0 0 0 2px rgba(255,255,255,.14),
+      0 12px 38px rgba(0,0,0,.55),
+      0 0 46px rgba(255,210,120,.25);
+  }
+  .gift-img[hidden] { display: none !important; }
+  .modal.show .gift-img { animation: pop .62s cubic-bezier(.34,1.56,.64,1) both; }
+
+  @keyframes pop {
+    0%   { transform: scale(0) rotate(-40deg); opacity: 0; }
+    60%  { transform: scale(1.25) rotate(12deg); opacity: 1; }
+    100% { transform: scale(1) rotate(0); opacity: 1; }
+  }
+
+  .card h2 {
+    margin: 18px 0 10px;
+    font-size: 18px; font-weight: 600;
+    color: #8ff0c4; letter-spacing: 1px;
+  }
+  .card p {
+    margin: 0 0 26px;
+    font-size: 20px; font-weight: 500; line-height: 1.5;
+    color: #fff6dc;
+    text-shadow: 0 0 22px rgba(255, 220, 140, .45);
+    word-break: break-word;
+  }
+  .card button {
+    padding: 12px 30px;
+    border: none; border-radius: 999px;
+    background: linear-gradient(135deg, #ffd166, #f0a500);
+    color: #2b1a00; font-size: 15px; font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 6px 24px rgba(255, 180, 60, .4);
+    transition: transform .15s, box-shadow .25s;
+  }
+  .card button:hover { transform: translateY(-2px); box-shadow: 0 10px 32px rgba(255, 180, 60, .6); }
+  .card button:active { transform: scale(.96); }
+
+  @media (max-width: 520px) {
+    .card { padding: 28px 26px; }
+    .card .emoji { font-size: 52px; }
+    .card p { font-size: 17px; }
+    .panel-wrap { bottom: 14px; gap: 8px; }
+    .panel { padding: 8px; gap: 8px; }
+    .panel input[type="text"] { width: min(38vw, 180px); padding: 10px 14px; font-size: 13px; }
+    .panel button { padding: 10px 14px; font-size: 13px; }
+    .panel .icon-btn { width: 40px; height: 40px; font-size: 16px; }
+    .hint { font-size: 11px; }
+  }
+
+  /* ---------- 交互提示 ---------- */
+  .toast {
+    position: fixed; top: 54px; left: 50%; z-index: 80;
+    max-width: 88vw;
+    padding: 9px 16px;
+    border-radius: 999px;
+    background: rgba(8, 24, 40, .94);
+    border: 1px solid rgba(140, 220, 255, .3);
+    color: #dff6ff; font-size: 13px; line-height: 1.45; text-align: center;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, .45);
+    opacity: 0; pointer-events: none;
+    transform: translate(-50%, -10px);
+    transition: opacity .25s ease, transform .25s ease;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .node:focus-visible { outline: none; }
+  .node:focus-visible .ball {
+    outline: 2px solid #ffe39a;
+    outline-offset: 3px;
+  }
+  @keyframes nudge {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-4px); }
+    75% { transform: translateX(4px); }
+  }
+  .panel input.shake {
+    animation: nudge .3s ease;
+    border-color: rgba(255, 160, 100, .85);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .node .wrap { animation: none; }
+    .modal.show .emoji, .modal.show .gift-img { animation: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="stage">
+  <canvas id="cv" aria-hidden="true"></canvas>
+  <div id="nodes" aria-label="圣诞树上的礼物"></div>
+</div>
+
+<div class="hint">🎄 点击小球拆开礼物 · 点 📷 为礼物配张图片（支持 GIF 动图）</div>
+
+<div class="panel-wrap">
+  <div class="preview-bar" id="previewBar" hidden>
+    <img id="previewImg" alt="待添加的图片预览">
+    <button id="previewRemove" type="button">✕ 移除图片</button>
+  </div>
+  <div class="panel">
+    <input id="giftInput" type="text" maxlength="28" placeholder="写下祝福语…" aria-label="礼物祝福语" autocomplete="off">
+    <button id="pickBtn" class="icon-btn" type="button" title="选择图片（支持 GIF 动图）" aria-label="为礼物选择图片">📷</button>
+    <input id="fileInput" type="file" accept="image/*" hidden>
+    <button id="addBtn" type="button">挂上圣诞树</button>
+  </div>
+</div>
+
+<div class="modal" id="giftModal" role="dialog" aria-modal="true" aria-labelledby="giftHeading" aria-hidden="true">
+  <div class="card">
+    <div class="emoji" id="giftEmoji">🎁</div>
+    <img class="gift-img" id="giftImg" alt="礼物图片" hidden>
+    <h2 id="giftHeading">🎄 送你的圣诞礼物</h2>
+    <p id="giftText"></p>
+    <button id="closeGift" type="button">收下祝福</button>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  const $ = id => document.getElementById(id);
+  const cv = $('cv');
+  const ctx = cv.getContext('2d');
+  const nodesEl = $('nodes');
+  const giftInput = $('giftInput');
+  const addBtn = $('addBtn');
+  const pickBtn = $('pickBtn');
+  const fileInput = $('fileInput');
+  const previewBar = $('previewBar');
+  const previewImg = $('previewImg');
+  const previewRemove = $('previewRemove');
+  const modal = $('giftModal');
+  const giftEmoji = $('giftEmoji');
+  const giftImg = $('giftImg');
+  const giftHeading = $('giftHeading');
+  const giftText = $('giftText');
+  const closeGift = $('closeGift');
+  const toastEl = $('toast');
+
+  const TAU = Math.PI * 2;
+  const MAX_GIFTS = 12;
+  const MAX_IMAGE_BYTES = 30 * 1024 * 1024;
+  const STORAGE_KEY = 'sdshu.gifts.v2';
+  const DB_NAME = 'sdshu-gifts';
+  const DB_STORE = 'images';
+
+  const EMOJIS = ['🎁', '🔔', '⭐', '❄️', '🍬', '🧦', '🦌', '☃️', '🍭', '✨', '🔮', '🎀'];
+
+  // 每个位置都用“树高比例 t + 该高度处的横向比例 u”保存，窗口缩放时始终贴在树上。
+  const SPOTS = [
+    { t: 0.20, u: -0.34 }, { t: 0.255, u: 0.44 },
+    { t: 0.355, u: -0.68 }, { t: 0.385, u: 0.06 },
+    { t: 0.445, u: 0.76 }, { t: 0.545, u: -0.38 },
+    { t: 0.59, u: 0.44 }, { t: 0.68, u: -0.76 },
+    { t: 0.715, u: 0.09 }, { t: 0.785, u: 0.73 },
+    { t: 0.845, u: -0.43 }, { t: 0.875, u: 0.36 }
+  ];
+
+  const DEFAULT_GIFTS = [
+    { text: '圣诞快乐！愿你所愿皆成真，每天都闪闪发光 ✨', emoji: '🎁' },
+    { text: '愿这个冬天，有人为你暖手，有人陪你回家 ❄️', emoji: '❄️' },
+    { text: '平安喜乐，万事胜意。记得吃一个甜甜的苹果 🍎', emoji: '⭐' },
+    { text: '愿所有的美好，都像圣诞钟声一样如约而至 🔔', emoji: '🔔' },
+    { text: '生活偶尔有点苦，但你值得所有的甜 🍬', emoji: '🍬' },
+    { text: '把小小的祝福装进袜子里，送给你 🧦', emoji: '🧦' },
+    { text: '愿你的眼里永远有光，心里永远有爱 ✨', emoji: '🦌' },
+    { text: '收下这份心意，愿幸福与好运常伴你左右 ☃️', emoji: '☃️' }
+  ];
+
+  let gifts = [];
+  let selected = null;      // { file, url }：尚未挂上树的图片
+  let previewToken = 0;
+  let activeGiftId = null;
+  let lastFocus = null;
+  let toastTimer = 0;
+
+  // ---------- 浏览器存储 ----------
+  // 动图原文件保存在 IndexedDB 里；显示时用 <img> + Blob URL，绝不经 canvas 重绘，
+  // 所以 GIF / 动态 WebP 的每一帧都会保留。
+  let dbPromise = null;
+  function openImageDB() {
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise((resolve, reject) => {
+      if (!window.indexedDB) {
+        reject(new Error('IndexedDB unavailable'));
+        return;
+      }
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(DB_STORE)) db.createObjectStore(DB_STORE);
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error('IndexedDB open failed'));
+      req.onblocked = () => reject(new Error('IndexedDB blocked'));
+    });
+    return dbPromise;
+  }
+
+  function dbRequest(mode, action) {
+    return openImageDB().then(db => new Promise((resolve, reject) => {
+      const tx = db.transaction(DB_STORE, mode);
+      const req = action(tx.objectStore(DB_STORE));
+      tx.oncomplete = () => resolve(req && req.result);
+      tx.onerror = () => reject(tx.error || req.error);
+      tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
+      if (req) req.onerror = () => reject(req.error);
+    }));
+  }
+
+  function dbPut(id, blob) {
+    return dbRequest('readwrite', store => store.put(blob, id));
+  }
+
+  function dbDelete(id) {
+    return dbRequest('readwrite', store => store.delete(id)).catch(() => {});
+  }
+
+  function dbGetAll() {
+    return openImageDB().then(db => new Promise((resolve, reject) => {
+      const images = new Map();
+      const tx = db.transaction(DB_STORE, 'readonly');
+      const req = tx.objectStore(DB_STORE).openCursor();
+      req.onsuccess = () => {
+        const cursor = req.result;
+        if (cursor) {
+          if (cursor.value instanceof Blob) images.set(cursor.key, cursor.value);
+          cursor.continue();
+        }
+      };
+      tx.oncomplete = () => resolve(images);
+      tx.onerror = () => reject(tx.error || req.error);
+      tx.onabort = () => reject(tx.error || new Error('IndexedDB read aborted'));
+    }));
+  }
+
+  function readAsDataURL(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  function saveGiftList() {
+    const data = gifts.map(g => {
+      const item = {
+        id: g.id, text: g.text, emoji: g.emoji,
+        t: g.t, u: g.u, hasImage: !!g.hasImage
+      };
+      // 仅当 IndexedDB 不可用时，才退回把图片存进 localStorage。
+      if (g.imageData) item.imageData = g.imageData;
+      return item;
+    });
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      return true;
+    } catch (error) {
+      console.warn('保存礼物失败：', error);
+      return false;
+    }
+  }
+
+  async function loadGifts() {
+    let saved = null;
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw !== null) saved = JSON.parse(raw);
+    } catch (error) {
+      console.warn('读取礼物失败：', error);
+    }
+
+    let storedImages = new Map();
+    try { storedImages = await dbGetAll(); } catch (error) { console.warn('读取图片失败：', error); }
+
+    if (!Array.isArray(saved)) {
+      // 第一次打开：先放上 8 份默认祝福。
+      gifts = DEFAULT_GIFTS.map((item, index) => ({
+        id: 'default-' + (index + 1),
+        text: item.text,
+        emoji: item.emoji,
+        t: SPOTS[index].t,
+        u: SPOTS[index].u,
+        hasImage: false,
+        imageUrl: ''
+      }));
+      saveGiftList();
+      return;
+    }
+
+    gifts = [];
+    for (const item of saved.slice(0, MAX_GIFTS)) {
+      if (!item || typeof item.id !== 'string' || typeof item.text !== 'string') continue;
+      const spot = SPOTS[gifts.length];
+      const t = Number.isFinite(item.t) ? item.t : spot.t;
+      const u = Number.isFinite(item.u) ? item.u : spot.u;
+      const blob = storedImages.get(item.id);
+      let imageUrl = '';
+      if (blob instanceof Blob) {
+        imageUrl = URL.createObjectURL(blob);
+      } else if (typeof item.imageData === 'string' && item.imageData.startsWith('data:image/')) {
+        imageUrl = item.imageData;
+      }
+      gifts.push({
+        id: item.id,
+        text: item.text,
+        emoji: typeof item.emoji === 'string' && item.emoji ? item.emoji : '🎁',
+        t, u,
+        hasImage: !!imageUrl,
+        imageUrl
+      });
+    }
+  }
+
+  // ---------- 小提示 / 输入框 ----------
+  function showToast(message) {
+    clearTimeout(toastTimer);
+    toastEl.textContent = message;
+    toastEl.classList.add('show');
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 3000);
+  }
+
+  function shakeInput() {
+    giftInput.classList.remove('shake');
+    void giftInput.offsetWidth;
+    giftInput.classList.add('shake');
+    setTimeout(() => giftInput.classList.remove('shake'), 360);
+  }
+
+  function hashString(value) {
+    let hash = 0;
+    for (let i = 0; i < value.length; i++) hash = (hash * 31 + value.charCodeAt(i)) >>> 0;
+    return hash;
+  }
+
+  // ---------- 礼物节点 ----------
+  function createNode(gift) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'node';
+    btn.dataset.id = gift.id;
+    btn.setAttribute('aria-label', '拆开礼物：' + gift.text.slice(0, 24));
+
+    const wrap = document.createElement('span');
+    wrap.className = 'wrap';
+    // 让每个小球漂浮的节奏错开一点。
+    const hash = hashString(gift.id);
+    wrap.style.animationDelay = (-(hash % 34) / 10) + 's';
+    wrap.style.animationDuration = (3.1 + (hash % 17) / 10) + 's';
+
+    const ball = document.createElement('span');
+    ball.className = 'ball';
+    if (gift.hasImage && gift.imageUrl) {
+      ball.classList.add('has-img');
+      const img = document.createElement('img');
+      img.src = gift.imageUrl;
+      img.alt = '';
+      img.draggable = false;
+      img.decoding = 'async';
+      ball.appendChild(img);
+    } else {
+      ball.textContent = gift.emoji || '🎁';
+    }
+    wrap.appendChild(ball);
+    btn.appendChild(wrap);
+    btn.addEventListener('click', () => openGift(gift.id));
+    nodesEl.appendChild(btn);
+  }
+
+  function renderNodes() {
+    nodesEl.textContent = '';
+    gifts.forEach(createNode);
+    positionNodes();
+  }
+
+  function positionNodes() {
+    if (!tree) return;
+    for (const btn of nodesEl.querySelectorAll('.node')) {
+      const gift = gifts.find(g => g.id === btn.dataset.id);
+      if (!gift) continue;
+      const x = tree.cx + tree.halfWidth * gift.t * gift.u;
+      const y = tree.top + tree.height * gift.t;
+      btn.style.left = x.toFixed(1) + 'px';
+      btn.style.top = y.toFixed(1) + 'px';
+    }
+  }
+
+  // ---------- 弹窗 ----------
+  function openGift(id) {
+    const gift = gifts.find(g => g.id === id);
+    if (!gift) return;
+
+    activeGiftId = id;
+    lastFocus = document.activeElement;
+    giftText.textContent = gift.text;
+    giftEmoji.textContent = gift.emoji || '🎁';
+    giftHeading.textContent = '🎄 送你的圣诞礼物';
+
+    if (gift.hasImage && gift.imageUrl) {
+      // 直接显示原始 Blob URL：GIF 在这里仍是会动的 <img>，不会变成静态图。
+      if (giftImg.getAttribute('src') !== gift.imageUrl) giftImg.src = gift.imageUrl;
+      giftImg.alt = '送你的礼物图片';
+      giftImg.hidden = false;
+      giftEmoji.hidden = true;
+    } else {
+      giftImg.hidden = true;
+      giftImg.removeAttribute('src');
+      giftImg.alt = '礼物图片';
+      giftEmoji.hidden = false;
+    }
+
+    nodesEl.querySelectorAll('.node.opened').forEach(node => node.classList.remove('opened'));
+    const node = Array.from(nodesEl.querySelectorAll('.node')).find(n => n.dataset.id === id);
+    if (node) node.classList.add('opened');
+
+    // 重新触发进场动画（对动图只是缩放出现，不影响 GIF 播放）。
+    modal.classList.remove('show');
+    void modal.offsetWidth;
+    modal.classList.add('show');
+    modal.setAttribute('aria-hidden', 'false');
+    closeGift.focus({ preventScroll: true });
+  }
+
+  function closeModal() {
+    if (!modal.classList.contains('show')) return;
+    modal.classList.remove('show');
+    modal.setAttribute('aria-hidden', 'true');
+    activeGiftId = null;
+    nodesEl.querySelectorAll('.node.opened').forEach(node => node.classList.remove('opened'));
+    setTimeout(() => {
+      if (modal.classList.contains('show')) return;
+      giftImg.removeAttribute('src');
+      giftImg.hidden = true;
+      giftEmoji.hidden = false;
+    }, 340);
+    if (lastFocus && typeof lastFocus.focus === 'function') lastFocus.focus({ preventScroll: true });
+  }
+
+  // ---------- 选择 / 预览 / 添加图片 ----------
+  function resetSelection() {
+    if (selected) URL.revokeObjectURL(selected.url);
+    selected = null;
+    previewImg.removeAttribute('src');
+    previewImg.alt = '待添加的图片预览';
+    previewBar.hidden = true;
+    fileInput.value = '';
+  }
+
+  function looksLikeImage(file) {
+    if (file.type && file.type.startsWith('image/')) return true;
+    return /\.(gif|png|jpe?g|webp|avif|bmp|svg)$/i.test(file.name || '');
+  }
+
+  function isGif(file) {
+    return file.type === 'image/gif' || /\.gif$/i.test(file.name || '');
+  }
+
+  async function chooseImage(file) {
+    if (!file) return;
+    if (!looksLikeImage(file)) {
+      showToast('请选择图片文件（GIF、PNG、JPG 等）');
+      fileInput.value = '';
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      showToast('图片太大了，请选择 30MB 以内的图片');
+      fileInput.value = '';
+      return;
+    }
+
+    const token = ++previewToken;
+    const testUrl = URL.createObjectURL(file);
+    // 确认浏览器真的能解码这张图（例如 HEIC 通常无法显示）。
+    try {
+      await new Promise((resolve, reject) => {
+        const probe = new Image();
+        probe.onload = resolve;
+        probe.onerror = () => reject(new Error('decode failed'));
+        probe.src = testUrl;
+      });
+    } catch (error) {
+      URL.revokeObjectURL(testUrl);
+      if (token === previewToken) {
+        showToast('这张图片无法显示，请换一张试试');
+        fileInput.value = '';
+      }
+      return;
+    }
+    if (token !== previewToken) {
+      URL.revokeObjectURL(testUrl);
+      return;
+    }
+
+    if (selected) URL.revokeObjectURL(selected.url);
+    selected = { file, url: testUrl };
+    previewImg.src = testUrl;             // 预览也直接使用原图 Blob
+    previewImg.alt = '待添加的图片：' + (file.name || '');
+    previewBar.hidden = false;
+    showToast(isGif(file) ? '已选好 GIF 动图，挂上后点击小球查看' : '图片已选好，点击“挂上圣诞树”');
+  }
+
+  async function addGift() {
+    if (gifts.length >= MAX_GIFTS) {
+      showToast('树上已经挂满 12 份礼物啦');
+      return;
+    }
+    const text = giftInput.value.trim();
+    if (!text && !selected) {
+      shakeInput();
+      showToast('先写下祝福语，或者给礼物配一张图片吧');
+      giftInput.focus();
+      return;
+    }
+
+    addBtn.disabled = true;
+    const spot = SPOTS[gifts.length];
+    const id = 'gift-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
+    const emoji = EMOJIS[gifts.length % EMOJIS.length];
+    const gift = {
+      id, emoji,
+      text: text || '收下这份小小的心意，愿你圣诞快乐、天天开心！',
+      t: spot.t, u: spot.u,
+      hasImage: false, imageUrl: ''
+    };
+
+    let imageSavedInDB = false;
+    if (selected) {
+      const chosen = selected;
+      try {
+        await dbPut(id, chosen.file);
+        imageSavedInDB = true;
+      } catch (error) {
+        console.warn('IndexedDB 保存失败，尝试退回 localStorage：', error);
+        try { gift.imageData = await readAsDataURL(chosen.file); } catch (_) { /* 忽略 */ }
+      }
+      gift.hasImage = true;
+      gift.imageUrl = URL.createObjectURL(chosen.file);
+    }
+
+    gifts.push(gift);
+    const saved = saveGiftList();
+    createNode(gift);
+    positionNodes();
+    giftInput.value = '';
+    previewToken++;
+    resetSelection();
+    addBtn.disabled = false;
+    giftInput.focus({ preventScroll: true });
+
+    if (!saved) {
+      showToast('礼物已挂上，但浏览器存储空间不足，刷新后可能不会保留');
+    } else if (gift.hasImage && !imageSavedInDB && !gift.imageData) {
+      showToast('礼物已挂上，但浏览器无法保存图片，刷新后需重新选择');
+    } else {
+      showToast('礼物已挂上 🎄 点击树上的小球拆开看看');
+    }
+  }
+
+  // ---------- 画布：圣诞树、星星、彩灯与雪 ----------
+  let view = { w: 0, h: 0, dpr: 1 };
+  let tree = null;
+  let stars = [];
+  let snowflakes = [];
+  let lights = [];
+  let needles = [];
+
+  function mulberry32(seed) {
+    return function () {
+      seed |= 0;
+      seed = (seed + 0x6D2B79F5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function buildScene() {
+    const { w, h } = view;
+    const rand = mulberry32(20261225);
+
+    stars = [];
+    const starCount = Math.round(Math.max(55, Math.min(145, w * h / 11000)));
+    const starColors = ['#ffffff', '#d8edff', '#fff2c4', '#ffe2a8'];
+    for (let i = 0; i < starCount; i++) {
+      stars.push({
+        x: rand() * w, y: rand() * h * 0.86,
+        r: 0.45 + rand() * 1.25,
+        alpha: 0.2 + rand() * 0.55,
+        phase: rand() * TAU, speed: 0.45 + rand() * 1.35,
+        color: starColors[Math.floor(rand() * starColors.length)],
+        rays: rand() > 0.86
+      });
+    }
+
+    snowflakes = [];
+    const snowCount = Math.round(Math.max(32, Math.min(115, w * h / 15000)));
+    for (let i = 0; i < snowCount; i++) {
+      snowflakes.push({
+        x: rand() * w, y: rand() * h,
+        r: 0.7 + rand() * 1.9,
+        speed: 11 + rand() * 24,
+        drift: (rand() - 0.5) * 12,
+        sway: 4 + rand() * 9,
+        phase: rand() * TAU,
+        alpha: 0.25 + rand() * 0.5
+      });
+    }
+
+    const palette = ['#ffd36a', '#ff6b6b', '#7fe7ff', '#b9ff8a', '#ff9bd2', '#fff3b0'];
+    lights = [];
+    const lightCount = 36;
+    for (let i = 0; i < lightCount; i++) {
+      const t = 0.085 + (i / (lightCount - 1)) * 0.88;
+      const u = Math.sin(i * 2.35 + 0.5) * 0.83;
+      lights.push({
+        t, u,
+        color: palette[i % palette.length],
+        phase: rand() * TAU,
+        speed: 1.2 + rand() * 2.4,
+        size: 1.7 + rand() * 1.35
+      });
+    }
+
+    needles = [];
+    for (let tier = 0; tier < 6; tier++) {
+      const startT = tier === 0 ? 0 : 0.105 + (tier - 1) * 0.145;
+      const endT = 0.275 + tier * 0.145;
+      for (let k = 0; k < 26; k++) {
+        const frac = 0.15 + rand() * 0.83;        // 从树中心到枝尖的位置
+        const down = 0.45 + rand() * 0.5;          // 位于这一层的下半部分
+        needles.push({
+          side: rand() > 0.5 ? 1 : -1, frac,
+          t: startT + (endT - startT) * down,
+          u: frac * (0.29 + tier * 0.142),
+          alpha: 0.035 + rand() * 0.075,
+          size: 0.8 + rand() * 1.1
+        });
+      }
+    }
+  }
+
+  function layout() {
+    const w = Math.max(1, window.innerWidth);
+    const h = Math.max(1, window.innerHeight);
+    view = { w, h, dpr: Math.min(2, window.devicePixelRatio || 1) };
+    cv.width = Math.max(1, Math.round(w * view.dpr));
+    cv.height = Math.max(1, Math.round(h * view.dpr));
+    cv.style.width = w + 'px';
+    cv.style.height = h + 'px';
+    ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+
+    const top = Math.max(68, h * 0.12);
+    const bottom = Math.max(top + 220, h - Math.max(135, Math.min(205, h * 0.23)));
+    const height = bottom - top;
+    const halfWidth = Math.max(90, Math.min(w * 0.39, height * 0.53, 310));
+    tree = { cx: w / 2, top, bottom, height, halfWidth };
+
+    buildScene();
+    positionNodes();
+  }
+
+  function drawStars(time) {
+    for (const star of stars) {
+      const twinkle = 0.55 + 0.45 * Math.sin(time * star.speed + star.phase);
+      ctx.globalAlpha = star.alpha * twinkle;
+      ctx.fillStyle = star.color;
+      ctx.beginPath();
+      ctx.arc(star.x, star.y, star.r, 0, TAU);
+      ctx.fill();
+      if (star.rays && star.r > 0.9) {
+        ctx.globalAlpha = star.alpha * twinkle * 0.42;
+        ctx.strokeStyle = star.color;
+        ctx.lineWidth = 0.8;
+        const s = star.r * 4.2;
+        ctx.beginPath();
+        ctx.moveTo(star.x - s, star.y); ctx.lineTo(star.x + s, star.y);
+        ctx.moveTo(star.x, star.y - s); ctx.lineTo(star.x, star.y + s);
+        ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawTreeBackdrop() {
+    const { cx, top, height, halfWidth } = tree;
+    ctx.save();
+    const halo = ctx.createRadialGradient(cx, top + height * 0.55, halfWidth * 0.1, cx, top + height * 0.55, halfWidth * 2.25);
+    halo.addColorStop(0, 'rgba(56, 164, 116, .16)');
+    halo.addColorStop(0.5, 'rgba(30, 100, 92, .07)');
+    halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = halo;
+    ctx.fillRect(cx - halfWidth * 2.6, top - 50, halfWidth * 5.2, height + 170);
+    ctx.restore();
+  }
+
+  function drawTree() {
+    const { cx, bottom, height: H, halfWidth: hw } = tree;
+
+    // 树下的一圈柔和阴影，让树有“立在地上”的感觉。
+    ctx.save();
+    ctx.translate(cx, bottom + H * 0.045);
+    ctx.scale(1, 0.22);
+    const ground = ctx.createRadialGradient(0, 0, 0, 0, 0, hw * 1.12);
+    ground.addColorStop(0, 'rgba(0, 0, 0, .48)');
+    ground.addColorStop(0.55, 'rgba(0, 0, 0, .2)');
+    ground.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = ground;
+    ctx.beginPath();
+    ctx.arc(0, 0, hw * 1.12, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+
+    // 树干
+    const trunkW = Math.max(18, hw * 0.23);
+    const trunkGradient = ctx.createLinearGradient(cx - trunkW / 2, 0, cx + trunkW / 2, 0);
+    trunkGradient.addColorStop(0, '#321d11');
+    trunkGradient.addColorStop(0.5, '#6f4428');
+    trunkGradient.addColorStop(1, '#302014');
+    ctx.fillStyle = trunkGradient;
+    ctx.beginPath();
+    ctx.moveTo(cx - trunkW * 0.42, bottom - H * 0.1);
+    ctx.lineTo(cx - trunkW * 0.62, bottom + H * 0.055);
+    ctx.lineTo(cx + trunkW * 0.62, bottom + H * 0.055);
+    ctx.lineTo(cx + trunkW * 0.42, bottom - H * 0.1);
+    ctx.closePath();
+    ctx.fill();
+
+    // 6 层重叠的树冠，越往下越宽。
+    for (let i = 0; i < 6; i++) {
+      const startT = i === 0 ? 0 : 0.105 + (i - 1) * 0.145;
+      const endT = 0.275 + i * 0.145;
+      const tierHalf = hw * (0.29 + i * 0.142);
+      const startY = tree.top + H * startT;
+      const endY = tree.top + H * endT;
+
+      ctx.save();
+      ctx.shadowColor = 'rgba(0, 0, 0, .34)';
+      ctx.shadowBlur = 18;
+      ctx.shadowOffsetY = 8;
+      const green = ctx.createLinearGradient(0, startY, 0, endY);
+      green.addColorStop(0, i % 2 ? '#155c43' : '#17634a');
+      green.addColorStop(0.55, '#0d4835');
+      green.addColorStop(1, '#082e24');
+      ctx.fillStyle = green;
+      ctx.beginPath();
+      ctx.moveTo(cx, startY);
+      ctx.bezierCurveTo(cx + tierHalf * 0.32, startY + (endY - startY) * 0.38,
+        cx + tierHalf * 0.75, startY + (endY - startY) * 0.78, cx + tierHalf, endY);
+      ctx.quadraticCurveTo(cx + tierHalf * 0.58, endY + H * 0.035, cx, endY + H * 0.018);
+      ctx.quadraticCurveTo(cx - tierHalf * 0.58, endY + H * 0.035, cx - tierHalf, endY);
+      ctx.bezierCurveTo(cx - tierHalf * 0.75, startY + (endY - startY) * 0.78,
+        cx - tierHalf * 0.32, startY + (endY - startY) * 0.38, cx, startY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // 枝层下缘的柔光勾边
+      ctx.save();
+      ctx.strokeStyle = 'rgba(150, 236, 185, .14)';
+      ctx.lineWidth = Math.max(1, hw * 0.006);
+      ctx.beginPath();
+      ctx.moveTo(cx - tierHalf * 0.98, endY);
+      ctx.quadraticCurveTo(cx - tierHalf * 0.58, endY + H * 0.03, cx, endY + H * 0.012);
+      ctx.quadraticCurveTo(cx + tierHalf * 0.58, endY + H * 0.03, cx + tierHalf * 0.98, endY);
+      ctx.stroke();
+      ctx.restore();
+
+      // 内层的枝影，增加层次感
+      ctx.save();
+      ctx.strokeStyle = 'rgba(0, 28, 20, .26)';
+      ctx.lineWidth = 1.2;
+      for (let k = 1; k <= 2; k++) {
+        const y = startY + (endY - startY) * (0.48 + 0.21 * k);
+        const half = tierHalf * (0.38 + 0.26 * k);
+        ctx.beginPath();
+        ctx.moveTo(cx - half, y);
+        ctx.quadraticCurveTo(cx, y + H * 0.032, cx + half, y);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 松针的细碎高光
+    for (const n of needles) {
+      const x = cx + n.side * n.u * hw;
+      const y = tree.top + n.t * H;
+      ctx.fillStyle = 'rgba(205, 255, 220, ' + n.alpha + ')';
+      ctx.fillRect(x, y, n.size, n.size);
+    }
+  }
+
+  function drawLights(time) {
+    const { cx, top, height: H, halfWidth: hw } = tree;
+    ctx.save();
+    for (const light of lights) {
+      const pulse = 0.55 + 0.45 * Math.sin(time * light.speed + light.phase);
+      const x = cx + light.u * light.t * hw;
+      const y = top + light.t * H;
+      const radius = light.size * (0.8 + pulse * 0.42);
+
+      ctx.globalAlpha = 0.16 + pulse * 0.16;
+      ctx.fillStyle = light.color;
+      ctx.beginPath();
+      ctx.arc(x, y, radius * 2.7, 0, TAU);
+      ctx.fill();
+
+      ctx.globalAlpha = 0.45 + pulse * 0.55;
+      ctx.shadowColor = light.color;
+      ctx.shadowBlur = 10 + pulse * 9;
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawStar(time) {
+    const { cx, top, halfWidth } = tree;
+    const R = Math.max(14, Math.min(24, halfWidth * 0.15));
+    const pulse = 0.92 + 0.08 * Math.sin(time * 2.1);
+    ctx.save();
+    ctx.translate(cx, top - 2);
+
+    const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, R * 3.4);
+    glow.addColorStop(0, 'rgba(255, 238, 150, .45)');
+    glow.addColorStop(0.34, 'rgba(255, 210, 80, .16)');
+    glow.addColorStop(1, 'rgba(255, 200, 60, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, 0, R * 3.4, 0, TAU);
+    ctx.fill();
+
+    ctx.save();
+    ctx.rotate(time * 0.1);
+    ctx.strokeStyle = 'rgba(255, 235, 160, ' + (0.24 + 0.12 * Math.sin(time * 2.4)) + ')';
+    ctx.lineWidth = 1.3;
+    for (let i = 0; i < 8; i++) {
+      ctx.rotate(Math.PI / 4);
+      ctx.beginPath();
+      ctx.moveTo(R * 1.15, 0);
+      ctx.lineTo(R * (i % 2 ? 1.85 : 2.45) * pulse, 0);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    ctx.shadowColor = 'rgba(255, 205, 80, .95)';
+    ctx.shadowBlur = 24;
+    ctx.fillStyle = '#ffe07a';
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 ? R * 0.43 : R;
+      const angle = -Math.PI / 2 + i * Math.PI / 5;
+      const x = Math.cos(angle) * r;
+      const y = Math.sin(angle) * r;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(255, 253, 231, .9)';
+    ctx.beginPath();
+    ctx.arc(-R * 0.12, -R * 0.14, R * 0.26, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawSnow(dt) {
+    const { w, h } = view;
+    for (const f of snowflakes) {
+      f.y += f.speed * dt;
+      f.x += (f.drift + Math.sin(f.y * 0.012 + f.phase) * f.sway) * dt;
+      if (f.y > h + 6) { f.y = -6; f.x = Math.random() * w; }
+      if (f.x < -8) f.x = w + 8;
+      if (f.x > w + 8) f.x = -8;
+      ctx.globalAlpha = f.alpha;
+      ctx.fillStyle = '#e9f4ff';
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r, 0, TAU);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawScene(time, dt) {
+    ctx.clearRect(0, 0, view.w, view.h);
+    drawStars(time);
+    drawTreeBackdrop();
+    drawTree();
+    drawLights(time);
+    drawStar(time);
+    drawSnow(dt);
+  }
+
+  let lastFrame = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.05, Math.max(0, (now - lastFrame) / 1000));
+    lastFrame = now;
+    drawScene(now / 1000, dt);
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- 事件绑定 ----------
+  pickBtn.addEventListener('click', () => {
+    if (gifts.length >= MAX_GIFTS) {
+      showToast('树上已经挂满 12 份礼物啦');
+      return;
+    }
+    fileInput.click();
+  });
+
+  fileInput.addEventListener('change', () => {
+    const file = fileInput.files && fileInput.files[0];
+    if (file) chooseImage(file);
+  });
+
+  previewRemove.addEventListener('click', () => {
+    previewToken++;
+    resetSelection();
+    showToast('已移除图片，可以重新选择');
+    giftInput.focus({ preventScroll: true });
+  });
+
+  addBtn.addEventListener('click', addGift);
+  giftInput.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && !event.isComposing) {
+      event.preventDefault();
+      addGift();
+    }
+  });
+
+  closeGift.addEventListener('click', closeModal);
+  modal.addEventListener('click', event => {
+    if (event.target === modal) closeModal();
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && modal.classList.contains('show')) closeModal();
+  });
+  window.addEventListener('resize', layout);
+  window.addEventListener('orientationchange', () => setTimeout(layout, 120));
+
+  // ---------- 启动 ----------
+  (async function start() {
+    layout();
+    try { await loadGifts(); } catch (error) { console.error(error); gifts = []; }
+    renderNodes();
+    requestAnimationFrame(frame);
+  })();
+})();
+</script>
+</body>
+</html>
