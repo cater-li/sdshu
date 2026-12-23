@@ -334,6 +334,71 @@
     transition: opacity .25s ease, transform .25s ease;
   }
   .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* ---------- 私密主入口 ---------- */
+  .privacy-btn {
+    position: fixed; top: 15px; right: 16px; z-index: 30;
+    min-height: 36px; padding: 8px 13px;
+    border-radius: 999px;
+    border: 1px solid rgba(140, 220, 255, .28);
+    background: rgba(9, 27, 44, .74);
+    color: #d5edff; font-size: 12px; line-height: 1.2; white-space: nowrap;
+    cursor: pointer;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 5px 20px rgba(0, 0, 0, .25);
+    transition: background .2s, border-color .2s, color .2s, transform .15s;
+  }
+  .privacy-btn:hover {
+    transform: translateY(-1px);
+    border-color: rgba(140, 220, 255, .55);
+    background: rgba(14, 39, 61, .9);
+  }
+  .privacy-btn.owner {
+    color: #8ff0c4;
+    border-color: rgba(130, 255, 195, .42);
+    background: rgba(9, 42, 35, .8);
+  }
+  .owner-card { width: min(370px, 86vw); padding: 30px 28px; }
+  .owner-card h2 { margin: 0 0 8px; font-size: 21px; color: #8ff0c4; }
+  .owner-card p {
+    margin: 0 0 16px; font-size: 13px; font-weight: 400; line-height: 1.65;
+    color: rgba(215, 235, 255, .76); text-shadow: none;
+  }
+  .owner-card input[type="password"] {
+    width: 100%; margin: 0 0 6px; padding: 12px 15px;
+    border-radius: 12px;
+    border: 1px solid rgba(140, 220, 255, .25);
+    background: rgba(255, 255, 255, .07);
+    color: #e8f4ff; font-size: 15px; outline: none;
+    transition: border-color .2s, box-shadow .2s;
+  }
+  .owner-card input[type="password"]:focus {
+    border-color: rgba(120, 255, 200, .65);
+    box-shadow: 0 0 0 3px rgba(90, 220, 170, .13);
+  }
+  .owner-card .owner-error {
+    min-height: 19px; margin: 0 0 8px; text-align: left;
+    font-size: 12px; color: #ffb3b3;
+  }
+  .owner-card .card-actions { justify-content: flex-end; }
+  .owner-card .cancel-btn {
+    padding: 11px 20px; font-weight: 600;
+    background: rgba(255, 255, 255, .08); color: #d4eaff;
+    border: 1px solid rgba(140, 220, 255, .22); box-shadow: none;
+  }
+  .owner-card .cancel-btn:hover { background: rgba(255, 255, 255, .14); box-shadow: none; }
+  .owner-card .submit-btn {
+    padding: 11px 20px;
+    background: linear-gradient(135deg, #33a874, #1a7a52);
+    color: #eafff4; box-shadow: 0 6px 24px rgba(40, 180, 120, .35);
+  }
+  .owner-card .submit-btn:hover { box-shadow: 0 10px 32px rgba(40, 180, 120, .5); }
+  .owner-card button:disabled { opacity: .55; cursor: default; transform: none; }
+  @media (max-width: 520px) {
+    .privacy-btn { top: 12px; right: 10px; padding: 7px 11px; font-size: 11px; }
+    .hint { top: 53px; }
+  }
   .node:focus-visible { outline: none; }
   .node:focus-visible .ball {
     outline: 2px solid #ffe39a;
@@ -361,7 +426,8 @@
   <div id="nodes" aria-label="圣诞树上的礼物"></div>
 </div>
 
-<div class="hint">🎄 点击小球拆开礼物 · 点 📷 为礼物配张图片（支持 GIF 动图）</div>
+<div class="hint" id="hint">🎄 正在连接你的私密圣诞树…</div>
+<button id="privacyBtn" class="privacy-btn" type="button" title="主人私密入口">🔑 主人入口</button>
 
 <div class="panel-wrap">
   <div class="preview-bar" id="previewBar" hidden>
@@ -391,6 +457,21 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<div class="modal" id="ownerModal" role="dialog" aria-modal="true" aria-labelledby="ownerHeading" aria-hidden="true">
+  <div class="card owner-card">
+    <h2 id="ownerHeading">🔐 主人私密入口</h2>
+    <p>只有你能看到自己的礼物。访客只能看到自己送出的那一份，不会看到你的私密礼物，也看不到其他人送的礼物。</p>
+    <form id="ownerForm" autocomplete="off">
+      <input id="ownerPass" type="password" placeholder="输入主人密码" autocomplete="current-password" aria-label="主人密码">
+      <p class="owner-error" id="ownerError" role="alert"></p>
+      <div class="card-actions">
+        <button id="ownerCancel" class="cancel-btn" type="button">取消</button>
+        <button id="ownerSubmit" class="submit-btn" type="submit">进入私密树</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <script>
 (() => {
   'use strict';
@@ -414,13 +495,27 @@
   const closeGift = $('closeGift');
   const deleteGiftBtn = $('deleteGift');
   const toastEl = $('toast');
+  const hintEl = $('hint');
+  const privacyBtn = $('privacyBtn');
+  const ownerModal = $('ownerModal');
+  const ownerForm = $('ownerForm');
+  const ownerPass = $('ownerPass');
+  const ownerError = $('ownerError');
+  const ownerCancel = $('ownerCancel');
+  const ownerSubmit = $('ownerSubmit');
 
   const TAU = Math.PI * 2;
   const MAX_GIFTS = 12;
-  const MAX_IMAGE_BYTES = 30 * 1024 * 1024;
+  const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
   const STORAGE_KEY = 'sdshu.gifts.v2';
   const DB_NAME = 'sdshu-gifts';
   const DB_STORE = 'images';
+  const SUPABASE_URL = 'https://jsnelmcesiqxkcjkvchx.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_Mx9MZLcPP3-uBdAC48QfEQ_OCgnTSMC';
+  const OWNER_SESSION_KEY = 'sdshu.ownerSession.v1';
+  const VISITOR_TOKEN_KEY = 'sdshu.visitorToken.v1';
+  const LEGACY_MIGRATED_KEY = 'sdshu.legacyMigrated.v1';
+  const ALLOWED_IMAGE_TYPES = new Set(['image/gif', 'image/png', 'image/jpeg', 'image/webp', 'image/avif', 'image/bmp']);
 
   const EMOJIS = ['🎁', '🔔', '⭐', '❄️', '🍬', '🧦', '🦌', '☃️', '🍭', '✨', '🔮', '🎀'];
 
@@ -453,6 +548,10 @@
   let toastTimer = 0;
   let deleteArmed = false;
   let deleteTimer = 0;
+  let ownerSession = '';
+  let visitorToken = '';
+  let isOwner = false;
+  let ownerLastFocus = null;
 
   // ---------- 浏览器存储 ----------
   // 动图原文件保存在 IndexedDB 里；显示时用 <img> + Blob URL，绝不经 canvas 重绘，
@@ -523,29 +622,91 @@
     });
   }
 
-  function saveGiftList() {
-    const data = gifts.map(g => {
-      const item = {
-        id: g.id, text: g.text, emoji: g.emoji,
-        spot: g.spot, t: g.t, u: g.u, hasImage: !!g.hasImage
-      };
-      // 仅当 IndexedDB 不可用时，才退回把图片存进 localStorage。
-      if (g.imageData) item.imageData = g.imageData;
-      return item;
+  // ---------- 云端私有接口 ----------
+  // 浏览器只携带 publishable key；真正的数据表放在私有 schema，只能通过带身份校验的 RPC 读写。
+  async function rpc(name, args) {
+    const response = await fetch(SUPABASE_URL + '/rest/v1/rpc/' + name, {
+      method: 'POST',
+      headers: {
+        'apikey': SUPABASE_KEY,
+        'Authorization': 'Bearer ' + SUPABASE_KEY,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(args || {})
     });
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-      return true;
-    } catch (error) {
-      console.warn('保存礼物失败：', error);
-      return false;
+    const text = await response.text();
+    let data = null;
+    if (text) {
+      try { data = JSON.parse(text); } catch (_) { data = null; }
+    }
+    if (!response.ok) {
+      const error = new Error((data && data.message) || ('HTTP ' + response.status));
+      error.status = response.status;
+      throw error;
+    }
+    return data;
+  }
+
+  function cloudErrorMessage(code) {
+    switch (code) {
+      case 'invalid_credentials': return '主人密码不正确，请再试一次';
+      case 'unauthorized': return '主人登录已失效，请重新登录';
+      case 'tree_full': return '树上已经挂满 12 份礼物啦，可以先删掉一个再挂';
+      case 'image_too_large': return '图片太大了，请选择 3MB 以内的图片';
+      case 'invalid_image_type': return '暂不支持这种图片格式，请选择 GIF、PNG、JPG 或 WebP';
+      case 'invalid_image': return '图片数据无法识别，请换一张试试';
+      case 'text_too_long': return '祝福语太长啦，请缩短一点';
+      case 'not_found': return '这份礼物已经不存在了';
+      default: return '云端操作失败，请稍后再试';
     }
   }
 
-  async function loadGifts() {
+  function normalizeRemoteGift(raw) {
+    const spot = Math.max(0, Math.min(SPOTS.length - 1, Number.isInteger(Number(raw.spot)) ? Number(raw.spot) : 0));
+    const hasImage = typeof raw.imageUrl === 'string' && raw.imageUrl.startsWith('data:image/');
+    return {
+      id: String(raw.id),
+      text: String(raw.text ?? ''),
+      emoji: typeof raw.emoji === 'string' && raw.emoji ? raw.emoji : '🎁',
+      spot,
+      t: SPOTS[spot].t,
+      u: SPOTS[spot].u,
+      source: raw.source === 'visitor' ? 'visitor' : 'owner',
+      hasImage,
+      imageUrl: hasImage ? raw.imageUrl : ''
+    };
+  }
+
+  function readStored(key) {
+    try { return localStorage.getItem(key); } catch (_) { return null; }
+  }
+
+  function writeStored(key, value) {
+    try { localStorage.setItem(key, value); return true; } catch (_) { return false; }
+  }
+
+  function removeStored(key) {
+    try { localStorage.removeItem(key); } catch (_) { /* 忽略 */ }
+  }
+
+  function newHexToken() {
+    const bytes = crypto.getRandomValues(new Uint8Array(32));
+    return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  function ensureVisitorToken() {
+    let token = readStored(VISITOR_TOKEN_KEY);
+    if (!/^[0-9a-f]{64}$/i.test(token || '')) {
+      token = newHexToken();
+      writeStored(VISITOR_TOKEN_KEY, token);
+    }
+    return token.toLowerCase();
+  }
+
+  async function loadLegacyGifts() {
     let saved = null;
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = readStored(STORAGE_KEY);
       if (raw !== null) saved = JSON.parse(raw);
     } catch (error) {
       console.warn('读取礼物失败：', error);
@@ -554,23 +715,9 @@
     let storedImages = new Map();
     try { storedImages = await dbGetAll(); } catch (error) { console.warn('读取图片失败：', error); }
 
-    if (!Array.isArray(saved)) {
-      // 第一次打开：先放上 8 份默认祝福。
-      gifts = DEFAULT_GIFTS.map((item, index) => ({
-        id: 'default-' + (index + 1),
-        text: item.text,
-        emoji: item.emoji,
-        spot: index,
-        t: SPOTS[index].t,
-        u: SPOTS[index].u,
-        hasImage: false,
-        imageUrl: ''
-      }));
-      saveGiftList();
-      return;
-    }
+    if (!Array.isArray(saved)) return [];
 
-    gifts = [];
+    const legacy = [];
     const occupiedSpots = new Set();
     for (const item of saved.slice(0, MAX_GIFTS)) {
       if (!item || typeof item.id !== 'string' || typeof item.text !== 'string') continue;
@@ -593,7 +740,7 @@
       } else if (typeof item.imageData === 'string' && item.imageData.startsWith('data:image/')) {
         imageUrl = item.imageData;
       }
-      gifts.push({
+      legacy.push({
         id: item.id,
         text: item.text,
         emoji: typeof item.emoji === 'string' && item.emoji ? item.emoji : '🎁',
@@ -603,11 +750,210 @@
         imageUrl
       });
     }
+    return legacy;
+  }
+
+  async function migrateLegacyGifts() {
+    if (readStored(LEGACY_MIGRATED_KEY) === '1') return 0;
+    const legacy = await loadLegacyGifts();
+    if (!legacy.length) {
+      writeStored(LEGACY_MIGRATED_KEY, '1');
+      return 0;
+    }
+    let migrated = 0;
+    for (const item of legacy) {
+      if (gifts.length >= SPOTS.length) break;
+      let pBase64 = null;
+      let pMime = null;
+      if (item.hasImage && item.imageUrl) {
+        try {
+          let dataUrl = item.imageUrl;
+          if (!dataUrl.startsWith('data:')) {
+            const blob = await (await fetch(item.imageUrl)).blob();
+            dataUrl = await readAsDataURL(blob);
+          }
+          const match = /^data:([^;]+);base64,(.+)$/s.exec(dataUrl);
+          if (match && ALLOWED_IMAGE_TYPES.has(match[1].toLowerCase())) {
+            pMime = match[1].toLowerCase();
+            pBase64 = match[2];
+          }
+        } catch (error) {
+          console.warn('转换旧图片失败：', error);
+        }
+      }
+      const result = await rpc('sd_owner_add_gift', {
+        p_session: ownerSession,
+        p_text: item.text,
+        p_emoji: item.emoji,
+        p_image_base64: pBase64,
+        p_image_mime: pMime
+      });
+      if (!result || !result.ok) {
+        if (result && result.error === 'tree_full') break;
+        console.warn('迁移旧礼物失败：', result && result.error);
+        continue;
+      }
+      const gift = normalizeRemoteGift(result.gift);
+      gifts.push(gift);
+      createNode(gift);
+      migrated++;
+    }
+    positionNodes();
+    writeStored(LEGACY_MIGRATED_KEY, '1');
+    return migrated;
+  }
+
+  async function fetchOwnerGifts() {
+    const result = await rpc('sd_owner_list_gifts', { p_session: ownerSession });
+    if (!result || !result.ok) {
+      if (result && result.error === 'unauthorized') clearOwnerSession();
+      const error = new Error(result && result.error || 'cloud_error');
+      error.code = result && result.error;
+      throw error;
+    }
+    gifts = (result.gifts || []).map(normalizeRemoteGift);
+  }
+
+  async function fetchVisitorGifts() {
+    const result = await rpc('sd_visitor_list_gifts', { p_visitor_token: visitorToken });
+    if (!result || !result.ok) {
+      const error = new Error(result && result.error || 'cloud_error');
+      error.code = result && result.error;
+      throw error;
+    }
+    gifts = (result.gifts || []).map(normalizeRemoteGift);
+  }
+
+  function clearOwnerSession() {
+    ownerSession = '';
+    isOwner = false;
+    removeStored(OWNER_SESSION_KEY);
+  }
+
+  async function enterOwnerMode() {
+    if (!readStored(LEGACY_MIGRATED_KEY)) {
+      // 首次登录时先把旧版本保存在本机的礼物（含动图）转存到私密云端。
+      gifts = [];
+      renderNodes();
+    }
+    await fetchOwnerGifts();
+    let migrated = 0;
+    if (!gifts.some(g => g.source === 'owner') && readStored(LEGACY_MIGRATED_KEY) !== '1') {
+      migrated = await migrateLegacyGifts();
+    }
+    renderNodes();
+    positionNodes();
+    updateRoleUI();
+    return migrated;
+  }
+
+  async function enterVisitorMode() {
+    await fetchVisitorGifts();
+    renderNodes();
+  }
+
+  async function expireOwnerSession() {
+    clearOwnerSession();
+    try {
+      await enterVisitorMode();
+    } catch (error) {
+      gifts = [];
+      renderNodes();
+    }
+    updateRoleUI();
   }
 
   function firstFreeSpot() {
     const occupied = new Set(gifts.map(g => g.spot));
     return SPOTS.findIndex((_, index) => !occupied.has(index));
+  }
+
+  // ---------- 身份 / 主人模式 ----------
+  function updateRoleUI() {
+    privacyBtn.textContent = isOwner ? '🔒 私密中 · 退出' : '🔑 主人入口';
+    privacyBtn.classList.toggle('owner', isOwner);
+    privacyBtn.title = isOwner ? '当前是主人私密模式，点击退出' : '主人私密入口';
+    hintEl.textContent = isOwner
+      ? '🔒 主人模式 · 仅你可见 · 点小球拆开礼物'
+      : '🎁 访客模式 · 你只能看到自己送的礼物 · 点小球查看';
+  }
+
+  function openOwnerLogin() {
+    ownerLastFocus = document.activeElement;
+    ownerError.textContent = '';
+    ownerPass.value = '';
+    ownerSubmit.disabled = false;
+    ownerModal.classList.add('show');
+    ownerModal.setAttribute('aria-hidden', 'false');
+    setTimeout(() => ownerPass.focus({ preventScroll: true }), 80);
+  }
+
+  function closeOwnerLogin() {
+    ownerModal.classList.remove('show');
+    ownerModal.setAttribute('aria-hidden', 'true');
+    ownerPass.value = '';
+    ownerError.textContent = '';
+    if (ownerLastFocus && typeof ownerLastFocus.focus === 'function') {
+      ownerLastFocus.focus({ preventScroll: true });
+    }
+  }
+
+  async function submitOwnerLogin(event) {
+    if (event) event.preventDefault();
+    if (!ownerPass.value) {
+      ownerError.textContent = '请输入主人密码';
+      ownerPass.focus();
+      return;
+    }
+    ownerSubmit.disabled = true;
+    ownerError.textContent = '正在验证…';
+    try {
+      const result = await rpc('sd_owner_login', { p_pass: ownerPass.value });
+      if (!result || !result.ok) {
+        ownerError.textContent = cloudErrorMessage(result && result.error);
+        ownerPass.select();
+        ownerSubmit.disabled = false;
+        return;
+      }
+      ownerSession = result.token;
+      isOwner = true;
+      writeStored(OWNER_SESSION_KEY, ownerSession);
+      closeOwnerLogin();
+      try {
+        const migrated = await enterOwnerMode();
+        showToast(migrated > 0
+          ? '已进入私密主人模式，并把本机原有的 ' + migrated + ' 份礼物保存到云端'
+          : '已进入私密主人模式，访客看不到你的礼物');
+      } catch (error) {
+        console.warn('进入主人模式失败：', error);
+        if (error.code === 'unauthorized') {
+          clearOwnerSession();
+          updateRoleUI();
+          showToast('登录已失效，请重新进入');
+        } else {
+          updateRoleUI();
+          showToast('已登录，但读取云端礼物失败，请刷新重试');
+        }
+      }
+    } catch (error) {
+      console.warn('登录请求失败：', error);
+      ownerError.textContent = '连接云端失败，请检查网络后重试';
+      ownerSubmit.disabled = false;
+    }
+  }
+
+  async function logoutOwner() {
+    if (!isOwner) return;
+    try { await rpc('sd_owner_logout', { p_session: ownerSession }); } catch (_) { /* 以本机退出为准 */ }
+    clearOwnerSession();
+    try {
+      await enterVisitorMode();
+    } catch (error) {
+      gifts = [];
+      renderNodes();
+    }
+    updateRoleUI();
+    showToast('已退出主人模式，现在只能看到自己作为访客送的礼物');
   }
 
   // ---------- 小提示 / 输入框 ----------
@@ -689,6 +1035,7 @@
     clearTimeout(deleteTimer);
     deleteGiftBtn.classList.remove('confirm');
     deleteGiftBtn.textContent = '删除礼物';
+    deleteGiftBtn.disabled = false;
   }
 
   function openGift(id) {
@@ -700,10 +1047,12 @@
     resetDeleteButton();
     giftText.textContent = gift.text;
     giftEmoji.textContent = gift.emoji || '🎁';
-    giftHeading.textContent = '🎄 送你的圣诞礼物';
+    giftHeading.textContent = isOwner
+      ? (gift.source === 'visitor' ? '🎁 收到的访客礼物' : '🔐 你的私密礼物')
+      : '🎁 你送出的礼物';
 
     if (gift.hasImage && gift.imageUrl) {
-      // 直接显示原始 Blob URL：GIF 在这里仍是会动的 <img>，不会变成静态图。
+      // 直接显示云端返回的原始图片数据（data URL）：GIF 仍由浏览器原生播放。
       if (giftImg.getAttribute('src') !== gift.imageUrl) giftImg.src = gift.imageUrl;
       giftImg.alt = '送你的礼物图片';
       giftImg.hidden = false;
@@ -742,26 +1091,36 @@
     if (lastFocus && typeof lastFocus.focus === 'function') lastFocus.focus({ preventScroll: true });
   }
 
-  function removeGift(id) {
+  async function removeGift(id) {
     const index = gifts.findIndex(g => g.id === id);
     if (index < 0) return;
     const gift = gifts[index];
-    gifts.splice(index, 1);
-    const saved = saveGiftList();
-
-    // 等弹窗淡出后再释放图片，避免关闭动画里图片突然裂开。
-    const imageUrl = gift.imageUrl;
-    if (imageUrl && imageUrl.startsWith('blob:')) {
-      setTimeout(() => URL.revokeObjectURL(imageUrl), 420);
+    deleteGiftBtn.disabled = true;
+    try {
+      const result = isOwner
+        ? await rpc('sd_owner_delete_gift', { p_session: ownerSession, p_id: id })
+        : await rpc('sd_visitor_delete_gift', { p_visitor_token: visitorToken, p_id: id });
+      if (!result || !result.ok) {
+        deleteGiftBtn.disabled = false;
+        if (isOwner && result && result.error === 'unauthorized') {
+          closeModal();
+          await expireOwnerSession();
+        }
+        showToast(cloudErrorMessage(result && result.error));
+        return;
+      }
+    } catch (error) {
+      console.warn('删除礼物失败：', error);
+      deleteGiftBtn.disabled = false;
+      showToast('网络连接失败，礼物还没有删除，请稍后重试');
+      return;
     }
-    if (gift.hasImage) dbDelete(gift.id);
-
+    const currentIndex = gifts.findIndex(g => g.id === id);
+    if (currentIndex >= 0) gifts.splice(currentIndex, 1);
     closeModal();
     const node = Array.from(nodesEl.querySelectorAll('.node')).find(n => n.dataset.id === id);
     if (node) node.remove();
-    showToast(saved
-      ? '已删除这个礼物，空出的位置可以挂上新礼物'
-      : '礼物已删除，但浏览器存储更新失败，刷新后可能恢复');
+    showToast('已删除这个礼物，空出的位置可以挂上新礼物');
   }
 
   function handleDeleteClick() {
@@ -790,9 +1149,18 @@
     fileInput.value = '';
   }
 
-  function looksLikeImage(file) {
-    if (file.type && file.type.startsWith('image/')) return true;
-    return /\.(gif|png|jpe?g|webp|avif|bmp|svg)$/i.test(file.name || '');
+  function guessImageMime(file) {
+    const type = (file.type || '').toLowerCase();
+    if (type === 'image/jpg') return 'image/jpeg';
+    if (ALLOWED_IMAGE_TYPES.has(type)) return type;
+    const name = (file.name || '').toLowerCase();
+    if (/\.gif$/.test(name)) return 'image/gif';
+    if (/\.png$/.test(name)) return 'image/png';
+    if (/\.jpe?g$/.test(name)) return 'image/jpeg';
+    if (/\.webp$/.test(name)) return 'image/webp';
+    if (/\.avif$/.test(name)) return 'image/avif';
+    if (/\.bmp$/.test(name)) return 'image/bmp';
+    return '';
   }
 
   function isGif(file) {
@@ -801,13 +1169,14 @@
 
   async function chooseImage(file) {
     if (!file) return;
-    if (!looksLikeImage(file)) {
-      showToast('请选择图片文件（GIF、PNG、JPG 等）');
+    const mime = guessImageMime(file);
+    if (!mime) {
+      showToast('请选择 GIF、PNG、JPG、WebP 等图片');
       fileInput.value = '';
       return;
     }
     if (file.size > MAX_IMAGE_BYTES) {
-      showToast('图片太大了，请选择 30MB 以内的图片');
+      showToast('为了能在不同设备间同步，请选择 3MB 以内的图片');
       fileInput.value = '';
       return;
     }
@@ -836,11 +1205,18 @@
     }
 
     if (selected) URL.revokeObjectURL(selected.url);
-    selected = { file, url: testUrl };
+    selected = { file, url: testUrl, mime };
     previewImg.src = testUrl;             // 预览也直接使用原图 Blob
     previewImg.alt = '待添加的图片：' + (file.name || '');
     previewBar.hidden = false;
-    showToast(isGif(file) ? '已选好 GIF 动图，挂上后点击小球查看' : '图片已选好，点击“挂上圣诞树”');
+    showToast(mime === 'image/gif' ? '已选好 GIF 动图，挂上后点击小球查看' : '图片已选好，点击“挂上圣诞树”');
+  }
+
+  async function blobToBase64(blob) {
+    const dataUrl = await readAsDataURL(blob);
+    const comma = dataUrl.indexOf(',');
+    if (comma < 0) throw new Error('图片读取失败');
+    return dataUrl.slice(comma + 1);
   }
 
   async function addGift() {
@@ -858,47 +1234,76 @@
     }
 
     addBtn.disabled = true;
-    const spot = SPOTS[spotIndex];
-    const id = 'gift-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
     const emoji = EMOJIS[spotIndex % EMOJIS.length];
-    const gift = {
-      id, emoji,
-      text: text || '收下这份小小的心意，愿你圣诞快乐、天天开心！',
-      spot: spotIndex,
-      t: spot.t, u: spot.u,
-      hasImage: false, imageUrl: ''
-    };
-
-    let imageSavedInDB = false;
+    const message = text || '收下这份小小的心意，愿你圣诞快乐、天天开心！';
+    let imageBase64 = null;
+    let imageMime = null;
     if (selected) {
-      const chosen = selected;
       try {
-        await dbPut(id, chosen.file);
-        imageSavedInDB = true;
+        imageBase64 = await blobToBase64(selected.file);
+        imageMime = selected.mime;
       } catch (error) {
-        console.warn('IndexedDB 保存失败，尝试退回 localStorage：', error);
-        try { gift.imageData = await readAsDataURL(chosen.file); } catch (_) { /* 忽略 */ }
+        console.warn('读取图片失败：', error);
+        addBtn.disabled = false;
+        showToast('读取图片失败，请重新选择图片');
+        return;
       }
-      gift.hasImage = true;
-      gift.imageUrl = URL.createObjectURL(chosen.file);
     }
 
-    gifts.push(gift);
-    const saved = saveGiftList();
-    createNode(gift);
-    positionNodes();
-    giftInput.value = '';
-    previewToken++;
-    resetSelection();
-    addBtn.disabled = false;
-    giftInput.focus({ preventScroll: true });
+    try {
+      const result = isOwner
+        ? await rpc('sd_owner_add_gift', {
+            p_session: ownerSession,
+            p_text: message,
+            p_emoji: emoji,
+            p_image_base64: imageBase64,
+            p_image_mime: imageMime
+          })
+        : await rpc('sd_visitor_add_gift', {
+            p_visitor_token: visitorToken,
+            p_text: message,
+            p_emoji: emoji,
+            p_image_base64: imageBase64,
+            p_image_mime: imageMime
+          });
 
-    if (!saved) {
-      showToast('礼物已挂上，但浏览器存储空间不足，刷新后可能不会保留');
-    } else if (gift.hasImage && !imageSavedInDB && !gift.imageData) {
-      showToast('礼物已挂上，但浏览器无法保存图片，刷新后需重新选择');
-    } else {
-      showToast('礼物已挂上 🎄 点击树上的小球拆开看看');
+      if (!result || !result.ok) {
+        addBtn.disabled = false;
+        const code = result && result.error;
+        if (isOwner && code === 'unauthorized') await expireOwnerSession();
+        if (code === 'tree_full') {
+          // 其他访客可能刚挂上礼物，同步一次最新的占用情况。
+          try {
+            if (isOwner) await fetchOwnerGifts(); else await fetchVisitorGifts();
+            renderNodes();
+          } catch (_) { /* 保留当前界面 */ }
+        }
+        showToast(cloudErrorMessage(code));
+        return;
+      }
+
+      const gift = normalizeRemoteGift(result.gift);
+      gifts.push(gift);
+      createNode(gift);
+      positionNodes();
+      giftInput.value = '';
+      previewToken++;
+      resetSelection();
+      addBtn.disabled = false;
+      giftInput.focus({ preventScroll: true });
+
+      if (isOwner && gift.source === 'visitor') {
+        showToast('收到一份新的访客礼物，已经挂到你的树上了');
+      } else if (isOwner) {
+        showToast('礼物已保存到你的私密云端 🎄');
+      } else {
+        showToast('礼物已挂上 🎄 只有你自己能看到这份礼物');
+      }
+    } catch (error) {
+      console.warn('保存礼物失败：', error);
+      addBtn.disabled = false;
+      const tooLarge = error.status === 413;
+      showToast(tooLarge ? '图片太大，云端没有接收，请换一张 3MB 以内的图片' : '网络连接失败，礼物还没有保存，请稍后重试');
     }
   }
 
@@ -1312,13 +1717,31 @@
     }
   });
 
+  privacyBtn.addEventListener('click', async () => {
+    if (isOwner) {
+      if (window.confirm('退出主人模式后，你的私密礼物会被隐藏，只显示你作为访客送出的礼物。确定退出吗？')) {
+        await logoutOwner();
+      }
+      return;
+    }
+    if (modal.classList.contains('show')) closeModal();
+    openOwnerLogin();
+  });
+  ownerForm.addEventListener('submit', submitOwnerLogin);
+  ownerCancel.addEventListener('click', closeOwnerLogin);
+  ownerModal.addEventListener('click', event => {
+    if (event.target === ownerModal) closeOwnerLogin();
+  });
+
   closeGift.addEventListener('click', closeModal);
   deleteGiftBtn.addEventListener('click', handleDeleteClick);
   modal.addEventListener('click', event => {
     if (event.target === modal) closeModal();
   });
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && modal.classList.contains('show')) closeModal();
+    if (event.key !== 'Escape') return;
+    if (ownerModal.classList.contains('show')) closeOwnerLogin();
+    else if (modal.classList.contains('show')) closeModal();
   });
   window.addEventListener('resize', layout);
   window.addEventListener('orientationchange', () => setTimeout(layout, 120));
@@ -1326,8 +1749,50 @@
   // ---------- 启动 ----------
   (async function start() {
     layout();
-    try { await loadGifts(); } catch (error) { console.error(error); gifts = []; }
-    renderNodes();
+    ownerSession = readStored(OWNER_SESSION_KEY) || '';
+    visitorToken = ensureVisitorToken();
+    updateRoleUI();
+
+    let ownerCheckFailed = false;
+    if (ownerSession) {
+      try {
+        const valid = await rpc('sd_owner_check', { p_session: ownerSession });
+        if (valid === true) {
+          isOwner = true;
+        } else {
+          clearOwnerSession();
+        }
+      } catch (error) {
+        console.warn('检查主人登录状态失败：', error);
+        ownerCheckFailed = true;
+      }
+    }
+    updateRoleUI();
+
+    if (ownerCheckFailed) {
+      gifts = [];
+      renderNodes();
+      showToast('连接云端失败，请检查网络后刷新重试');
+      requestAnimationFrame(frame);
+      return;
+    }
+
+    try {
+      if (isOwner) await enterOwnerMode();
+      else await enterVisitorMode();
+    } catch (error) {
+      console.warn('读取云端礼物失败：', error);
+      if (isOwner && error.code === 'unauthorized') {
+        clearOwnerSession();
+        try { await enterVisitorMode(); } catch (_) { gifts = []; renderNodes(); }
+        updateRoleUI();
+        showToast('主人登录已失效，请重新登录');
+      } else {
+        gifts = [];
+        renderNodes();
+        showToast('连接云端失败，请检查网络后刷新重试');
+      }
+    }
     requestAnimationFrame(frame);
   })();
 })();
