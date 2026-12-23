@@ -44,20 +44,79 @@
     animation: floaty 3.4s ease-in-out infinite;
   }
   .node .ball {
+    --ball-light: rgba(255,255,255,.95);
+    --ball-mid: rgba(255,226,150,.55);
+    --ball-deep: rgba(206,72,72,.5);
+    --ball-glow: rgba(255,215,130,.8);
+    --ball-bloom: rgba(255,150,60,.35);
+    --ball-inset: rgba(255,255,255,.4);
     position: relative;
     display: flex; align-items: center; justify-content: center;
     width: 100%; height: 100%;
     border-radius: 50%;
     font-size: 20px; line-height: 1;
     background: radial-gradient(circle at 35% 28%,
-        rgba(255,255,255,.95), rgba(255,226,150,.55) 42%, rgba(206,72,72,.5) 100%);
+        var(--ball-light), var(--ball-mid) 42%, var(--ball-deep) 100%);
     box-shadow:
-      0 0 12px rgba(255,215,130,.8),
-      0 0 34px rgba(255,150,60,.35),
-      inset 0 0 12px rgba(255,255,255,.4);
+      0 0 12px var(--ball-glow),
+      0 0 34px var(--ball-bloom),
+      inset 0 0 12px var(--ball-inset);
     transition: transform .28s cubic-bezier(.34,1.56,.64,1),
                 box-shadow .3s, background .4s;
   }
+  .node .ball.tone-mint {
+    --ball-light: rgba(240,255,248,.96);
+    --ball-mid: rgba(112,242,185,.6);
+    --ball-deep: rgba(24,142,105,.58);
+    --ball-glow: rgba(106,255,192,.86);
+    --ball-bloom: rgba(46,224,164,.38);
+    --ball-inset: rgba(255,255,255,.42);
+  }
+  .node .ball.tone-berry {
+    --ball-light: rgba(255,242,252,.96);
+    --ball-mid: rgba(255,142,220,.6);
+    --ball-deep: rgba(164,54,142,.58);
+    --ball-glow: rgba(255,142,225,.86);
+    --ball-bloom: rgba(226,84,197,.4);
+    --ball-inset: rgba(255,255,255,.42);
+  }
+  .node .ball.tone-ice {
+    --ball-light: rgba(244,252,255,.97);
+    --ball-mid: rgba(142,219,255,.62);
+    --ball-deep: rgba(43,115,208,.58);
+    --ball-glow: rgba(134,220,255,.9);
+    --ball-bloom: rgba(76,164,255,.42);
+    --ball-inset: rgba(255,255,255,.44);
+  }
+  .node .ball.tone-gold {
+    --ball-light: rgba(255,251,224,.98);
+    --ball-mid: rgba(255,226,108,.64);
+    --ball-deep: rgba(205,146,22,.58);
+    --ball-glow: rgba(255,224,116,.92);
+    --ball-bloom: rgba(255,182,48,.42);
+    --ball-inset: rgba(255,255,255,.46);
+  }
+  .node.favorite::after {
+    content: '★';
+    position: absolute; z-index: 3; top: -7px; right: -5px;
+    width: 19px; height: 19px;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 50%;
+    background: rgba(45, 29, 4, .88);
+    border: 1px solid rgba(255, 226, 130, .85);
+    color: #ffe27a; font-size: 13px; line-height: 1;
+    text-shadow: 0 0 8px rgba(255, 214, 90, .95);
+    box-shadow: 0 0 12px rgba(255, 205, 80, .55);
+    pointer-events: none;
+  }
+  #nodes.many .node {
+    width: 42px; height: 42px; margin: -21px 0 0 -21px;
+  }
+  #nodes.many .ball { font-size: 18px; }
+  #nodes.packed .node {
+    width: 38px; height: 38px; margin: -19px 0 0 -19px;
+  }
+  #nodes.packed .ball { font-size: 16px; }
   .node:hover .ball {
     transform: scale(1.18);
     box-shadow:
@@ -336,8 +395,35 @@
   .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
   /* ---------- 私密主入口 ---------- */
-  .privacy-btn {
+  .quick-actions {
     position: fixed; top: 15px; right: 16px; z-index: 30;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .quick-btn {
+    width: 36px; height: 36px; padding: 0;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 50%;
+    border: 1px solid rgba(140, 220, 255, .28);
+    background: rgba(9, 27, 44, .74);
+    color: #d5edff; font-size: 16px; line-height: 1;
+    cursor: pointer;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 5px 20px rgba(0, 0, 0, .25);
+    transition: background .2s, border-color .2s, transform .15s, box-shadow .2s;
+  }
+  .quick-btn:hover {
+    transform: translateY(-1px);
+    border-color: rgba(140, 220, 255, .55);
+    background: rgba(14, 39, 61, .9);
+  }
+  .quick-btn.active {
+    color: #ffe39a;
+    border-color: rgba(255, 220, 130, .68);
+    background: rgba(72, 48, 13, .72);
+    box-shadow: 0 0 20px rgba(255, 200, 90, .32);
+  }
+  .privacy-btn {
     min-height: 36px; padding: 8px 13px;
     border-radius: 999px;
     border: 1px solid rgba(140, 220, 255, .28);
@@ -407,8 +493,88 @@
     margin: -2px 0 12px; text-align: left;
     color: rgba(205, 232, 255, .62); font-size: 12px; line-height: 1.55;
   }
+  .owner-card .owner-stats {
+    margin: -4px 0 14px; padding: 9px 13px;
+    border-radius: 12px;
+    background: rgba(120, 230, 200, .08);
+    border: 1px solid rgba(130, 230, 200, .16);
+    color: #bdeedb; font-size: 12px; line-height: 1.55; text-align: center;
+  }
+  .owner-card .owner-stats[hidden] { display: none; }
+
+  /* ---------- 礼物配色与署名 ---------- */
+  .composer-meta {
+    display: flex; align-items: center; justify-content: center;
+    gap: 12px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(10, 26, 42, .52);
+    border: 1px solid rgba(120, 200, 255, .13);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+  .tone-picker { display: flex; align-items: center; gap: 7px; }
+  .tone-dot {
+    width: 24px; height: 24px; padding: 0;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, .28);
+    background: radial-gradient(circle at 35% 28%,
+      var(--tone-light), var(--tone-mid) 45%, var(--tone-deep) 100%);
+    box-shadow: 0 0 9px var(--tone-glow);
+    cursor: pointer;
+    transition: transform .16s, border-color .16s, box-shadow .16s;
+  }
+  .tone-dot:hover { transform: scale(1.13); }
+  .tone-dot.active {
+    border-color: #fff;
+    transform: scale(1.13);
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, .22), 0 0 15px var(--tone-glow);
+  }
+  .tone-dot[data-tone="warm"] { --tone-light: #fff4dd; --tone-mid: #ffc879; --tone-deep: #e77373; --tone-glow: rgba(255,170,90,.75); }
+  .tone-dot[data-tone="mint"] { --tone-light: #e9fff6; --tone-mid: #70e7b9; --tone-deep: #1c9a73; --tone-glow: rgba(90,235,180,.75); }
+  .tone-dot[data-tone="berry"] { --tone-light: #fff0fb; --tone-mid: #f58bd9; --tone-deep: #a9458c; --tone-glow: rgba(245,130,220,.75); }
+  .tone-dot[data-tone="ice"] { --tone-light: #effaff; --tone-mid: #8ddcff; --tone-deep: #2f79d8; --tone-glow: rgba(110,200,255,.8); }
+  .tone-dot[data-tone="gold"] { --tone-light: #fffbe0; --tone-mid: #ffe066; --tone-deep: #d4a017; --tone-glow: rgba(255,220,100,.8); }
+  .name-input {
+    width: 132px; padding: 6px 11px;
+    border-radius: 999px;
+    border: 1px solid rgba(140, 220, 255, .2);
+    background: rgba(255, 255, 255, .06);
+    color: #e8f4ff; font-size: 12px; outline: none;
+    transition: border-color .2s, box-shadow .2s;
+  }
+  .name-input::placeholder { color: rgba(200, 230, 255, .42); }
+  .name-input:focus { border-color: rgba(120, 255, 200, .55); box-shadow: 0 0 0 2px rgba(90, 220, 170, .1); }
+  .composer-meta.owner-mode .name-input { display: none; }
+  .card .gift-from {
+    margin: -4px 0 10px; font-size: 13px; font-weight: 500;
+    color: #9cd8ff; text-shadow: none;
+  }
+  .card .gift-from[hidden] { display: none; }
+  .card .favorite-btn {
+    padding: 11px 19px;
+    background: rgba(255, 214, 110, .1);
+    color: #ffe39a;
+    border: 1px solid rgba(255, 214, 110, .42);
+    font-weight: 600;
+    box-shadow: none;
+  }
+  .card .favorite-btn:hover { background: rgba(255, 214, 110, .2); box-shadow: none; }
+  .card .favorite-btn.active {
+    background: linear-gradient(135deg, #ffd166, #f0a500);
+    color: #2b1a00;
+    border-color: rgba(255, 235, 160, .9);
+    box-shadow: 0 0 22px rgba(255, 190, 70, .38);
+  }
+  .card .favorite-btn[hidden] { display: none; }
   @media (max-width: 520px) {
-    .privacy-btn { top: 12px; right: 10px; padding: 7px 11px; font-size: 11px; }
+    .quick-actions { top: 12px; right: 10px; gap: 6px; }
+    .quick-btn { width: 34px; height: 34px; font-size: 15px; }
+    .privacy-btn { padding: 7px 11px; font-size: 11px; }
+    .composer-meta { gap: 9px; padding: 5px 10px; }
+    .tone-picker { gap: 6px; }
+    .tone-dot { width: 23px; height: 23px; }
+    .name-input { width: 116px; font-size: 11px; padding: 6px 9px; }
     .hint { top: 53px; }
   }
   .node:focus-visible { outline: none; }
@@ -439,15 +605,30 @@
 </div>
 
 <div class="hint" id="hint">🎄 正在连接你的私密圣诞树…</div>
-<button id="privacyBtn" class="privacy-btn" type="button" title="主人私密入口">🔑 主人入口</button>
+<div class="quick-actions">
+  <button id="musicBtn" class="quick-btn" type="button" title="开启音乐和音效" aria-label="开启音乐和音效">🎵</button>
+  <button id="shareBtn" class="quick-btn" type="button" title="分享这棵圣诞树" aria-label="分享这棵圣诞树">🔗</button>
+  <button id="fullscreenBtn" class="quick-btn" type="button" title="全屏体验" aria-label="进入或退出全屏">⛶</button>
+  <button id="privacyBtn" class="privacy-btn" type="button" title="主人私密入口">🔑 主人入口</button>
+</div>
 
 <div class="panel-wrap">
   <div class="preview-bar" id="previewBar" hidden>
     <img id="previewImg" alt="待添加的图片预览">
     <button id="previewRemove" type="button">✕ 移除图片</button>
   </div>
+  <div class="composer-meta" id="composerMeta">
+    <div class="tone-picker" id="tonePicker" role="group" aria-label="选择礼物颜色">
+      <button class="tone-dot active" type="button" data-tone="warm" title="暖阳金" aria-label="暖阳金" aria-pressed="true"></button>
+      <button class="tone-dot" type="button" data-tone="mint" title="薄荷绿" aria-label="薄荷绿" aria-pressed="false"></button>
+      <button class="tone-dot" type="button" data-tone="berry" title="莓果粉" aria-label="莓果粉" aria-pressed="false"></button>
+      <button class="tone-dot" type="button" data-tone="ice" title="冰晶蓝" aria-label="冰晶蓝" aria-pressed="false"></button>
+      <button class="tone-dot" type="button" data-tone="gold" title="星光金" aria-label="星光金" aria-pressed="false"></button>
+    </div>
+    <input id="visitorName" class="name-input" type="text" maxlength="12" placeholder="访客署名（可选）" aria-label="访客署名" autocomplete="off">
+  </div>
   <div class="panel">
-    <input id="giftInput" type="text" maxlength="28" placeholder="写下祝福语…" aria-label="礼物祝福语" autocomplete="off">
+    <input id="giftInput" type="text" maxlength="60" placeholder="写下祝福语…" aria-label="礼物祝福语" autocomplete="off">
     <button id="pickBtn" class="icon-btn" type="button" title="选择图片（支持 GIF 动图）" aria-label="为礼物选择图片">📷</button>
     <input id="fileInput" type="file" accept="image/*" hidden>
     <button id="addBtn" type="button">挂上圣诞树</button>
@@ -459,8 +640,10 @@
     <div class="emoji" id="giftEmoji">🎁</div>
     <img class="gift-img" id="giftImg" alt="礼物图片" hidden>
     <h2 id="giftHeading">🎄 送你的圣诞礼物</h2>
+    <p class="gift-from" id="giftFrom" hidden></p>
     <p id="giftText"></p>
     <div class="card-actions">
+      <button id="favoriteGiftBtn" class="favorite-btn" type="button" hidden>☆ 收藏礼物</button>
       <button id="deleteGift" class="delete-btn" type="button">删除礼物</button>
       <button id="closeGift" type="button">收下祝福</button>
     </div>
@@ -488,6 +671,7 @@
   <div class="card owner-card">
     <h2 id="settingsHeading">🔐 主人设置</h2>
     <p>你正在主人私密模式。可以在这里修改主人密码，或者退出主人模式。</p>
+    <p class="owner-stats" id="ownerStats" hidden></p>
     <div class="owner-options">
       <button id="openPasswordBtn" class="submit-btn" type="button">🔑 修改主人密码</button>
       <button id="logoutOwnerBtn" class="delete-btn logout-btn" type="button">退出主人模式</button>
@@ -531,12 +715,20 @@
   const previewBar = $('previewBar');
   const previewImg = $('previewImg');
   const previewRemove = $('previewRemove');
+  const composerMeta = $('composerMeta');
+  const tonePicker = $('tonePicker');
+  const visitorName = $('visitorName');
+  const musicBtn = $('musicBtn');
+  const shareBtn = $('shareBtn');
+  const fullscreenBtn = $('fullscreenBtn');
   const modal = $('giftModal');
   const giftEmoji = $('giftEmoji');
   const giftImg = $('giftImg');
   const giftHeading = $('giftHeading');
+  const giftFrom = $('giftFrom');
   const giftText = $('giftText');
   const closeGift = $('closeGift');
+  const favoriteGiftBtn = $('favoriteGiftBtn');
   const deleteGiftBtn = $('deleteGift');
   const toastEl = $('toast');
   const hintEl = $('hint');
@@ -551,6 +743,7 @@
   const openPasswordBtn = $('openPasswordBtn');
   const logoutOwnerBtn = $('logoutOwnerBtn');
   const settingsClose = $('settingsClose');
+  const ownerStats = $('ownerStats');
   const passwordModal = $('passwordModal');
   const passwordForm = $('passwordForm');
   const oldPass = $('oldPass');
@@ -561,7 +754,7 @@
   const passwordSubmit = $('passwordSubmit');
 
   const TAU = Math.PI * 2;
-  const MAX_GIFTS = 12;
+  const MAX_GIFTS = 24;
   const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
   const STORAGE_KEY = 'sdshu.gifts.v2';
   const DB_NAME = 'sdshu-gifts';
@@ -570,10 +763,15 @@
   const SUPABASE_KEY = 'sb_publishable_Mx9MZLcPP3-uBdAC48QfEQ_OCgnTSMC';
   const OWNER_SESSION_KEY = 'sdshu.ownerSession.v1';
   const VISITOR_TOKEN_KEY = 'sdshu.visitorToken.v1';
+  const VISITOR_NAME_KEY = 'sdshu.visitorName.v1';
   const LEGACY_MIGRATED_KEY = 'sdshu.legacyMigrated.v1';
   const ALLOWED_IMAGE_TYPES = new Set(['image/gif', 'image/png', 'image/jpeg', 'image/webp', 'image/avif', 'image/bmp']);
 
-  const EMOJIS = ['🎁', '🔔', '⭐', '❄️', '🍬', '🧦', '🦌', '☃️', '🍭', '✨', '🔮', '🎀'];
+  const TONES = ['warm', 'mint', 'berry', 'ice', 'gold'];
+  const EMOJIS = [
+    '🎁', '🔔', '⭐', '❄️', '🍬', '🧦', '🦌', '☃️', '🍭', '✨', '🔮', '🎀',
+    '🎄', '🌟', '🧸', '🍫', '🍪', '🕯️', '🧣', '🎶', '🦋', '🌈', '💝', '🍀'
+  ];
 
   // 每个位置都用“树高比例 t + 该高度处的横向比例 u”保存，窗口缩放时始终贴在树上。
   const SPOTS = [
@@ -582,7 +780,13 @@
     { t: 0.445, u: 0.76 }, { t: 0.545, u: -0.38 },
     { t: 0.59, u: 0.44 }, { t: 0.68, u: -0.76 },
     { t: 0.715, u: 0.09 }, { t: 0.785, u: 0.73 },
-    { t: 0.845, u: -0.43 }, { t: 0.875, u: 0.36 }
+    { t: 0.845, u: -0.43 }, { t: 0.875, u: 0.36 },
+    { t: 0.94, u: -0.88 }, { t: 0.94, u: 0.88 },
+    { t: 0.94, u: -0.08 }, { t: 0.67, u: 0.82 },
+    { t: 0.78, u: -0.88 }, { t: 0.45, u: -0.88 },
+    { t: 0.82, u: 0.0 }, { t: 0.94, u: -0.49 },
+    { t: 0.75, u: -0.36 }, { t: 0.64, u: -0.24 },
+    { t: 0.48, u: 0.06 }, { t: 0.33, u: 0.88 }
   ];
 
   const DEFAULT_GIFTS = [
@@ -610,6 +814,17 @@
   let ownerLastFocus = null;
   let settingsLastFocus = null;
   let passwordLastFocus = null;
+  let selectedTone = 'warm';
+  let audioOn = false;
+  let audioCtx = null;
+  let masterGain = null;
+  let musicTimer = 0;
+  let musicStep = 0;
+  let particles = [];
+  let starBurst = 0;
+  let lastTrailTime = 0;
+  let lastTrailX = 0;
+  let lastTrailY = 0;
 
   // ---------- 浏览器存储 ----------
   // 动图原文件保存在 IndexedDB 里；显示时用 <img> + Blob URL，绝不经 canvas 重绘，
@@ -713,7 +928,7 @@
       case 'password_too_long': return '新密码太长了，请控制在 64 个字符以内';
       case 'password_same': return '新密码不能和当前密码相同';
       case 'unauthorized': return '主人登录已失效，请重新登录';
-      case 'tree_full': return '树上已经挂满 12 份礼物啦，可以先删掉一个再挂';
+      case 'tree_full': return '树上已经挂满 ' + MAX_GIFTS + ' 份礼物啦，可以先删掉一个再挂';
       case 'image_too_large': return '图片太大了，请选择 3MB 以内的图片';
       case 'invalid_image_type': return '暂不支持这种图片格式，请选择 GIF、PNG、JPG 或 WebP';
       case 'invalid_image': return '图片数据无法识别，请换一张试试';
@@ -734,6 +949,9 @@
       t: SPOTS[spot].t,
       u: SPOTS[spot].u,
       source: raw.source === 'visitor' ? 'visitor' : 'owner',
+      tone: TONES.includes(raw.tone) ? raw.tone : 'warm',
+      favorite: raw.favorite === true,
+      senderName: typeof raw.senderName === 'string' ? raw.senderName : '',
       hasImage,
       imageUrl: hasImage ? raw.imageUrl : ''
     };
@@ -860,6 +1078,7 @@
       createNode(gift);
       migrated++;
     }
+    updateNodeDensity();
     positionNodes();
     writeStored(LEGACY_MIGRATED_KEY, '1');
     return migrated;
@@ -935,9 +1154,11 @@
     privacyBtn.textContent = isOwner ? '🔐 主人设置' : '🔑 主人入口';
     privacyBtn.classList.toggle('owner', isOwner);
     privacyBtn.title = isOwner ? '当前是主人私密模式，点击修改密码或退出' : '主人私密入口';
+    composerMeta.classList.toggle('owner-mode', isOwner);
+    visitorName.hidden = isOwner;
     hintEl.textContent = isOwner
-      ? '🔒 主人模式 · 仅你可见 · 点小球拆开礼物'
-      : '🎁 访客模式 · 你只能看到自己送的礼物 · 点小球查看';
+      ? '🔒 主人模式 · 点小球拆礼物 · 点⭐放烟花'
+      : '🎁 访客模式 · 只能看到自己送的礼物 · 点⭐放烟花';
   }
 
   function openOwnerLogin() {
@@ -1007,6 +1228,11 @@
   function openOwnerSettings(keepLastFocus = false) {
     if (!isOwner) return;
     if (!keepLastFocus) settingsLastFocus = document.activeElement;
+    const ownCount = gifts.filter(g => g.source === 'owner').length;
+    const guestCount = gifts.filter(g => g.source === 'visitor').length;
+    const favoriteCount = gifts.filter(g => g.favorite).length;
+    ownerStats.hidden = false;
+    ownerStats.textContent = '你的私密礼物 ' + ownCount + ' 份 · 收到访客礼物 ' + guestCount + ' 份 · 已收藏 ' + favoriteCount + ' 份（共 ' + gifts.length + '/' + MAX_GIFTS + '）';
     ownerSettingsModal.classList.add('show');
     ownerSettingsModal.setAttribute('aria-hidden', 'false');
     setTimeout(() => openPasswordBtn.focus({ preventScroll: true }), 80);
@@ -1149,6 +1375,7 @@
     btn.type = 'button';
     btn.className = 'node';
     btn.dataset.id = gift.id;
+    btn.classList.toggle('favorite', gift.favorite === true);
     btn.setAttribute('aria-label', '拆开礼物：' + gift.text.slice(0, 24));
 
     const wrap = document.createElement('span');
@@ -1159,7 +1386,7 @@
     wrap.style.animationDuration = (3.1 + (hash % 17) / 10) + 's';
 
     const ball = document.createElement('span');
-    ball.className = 'ball';
+    ball.className = 'ball tone-' + (TONES.includes(gift.tone) ? gift.tone : 'warm');
     if (gift.hasImage && gift.imageUrl) {
       ball.classList.add('has-img');
       const img = document.createElement('img');
@@ -1177,9 +1404,15 @@
     nodesEl.appendChild(btn);
   }
 
+  function updateNodeDensity() {
+    nodesEl.classList.toggle('many', gifts.length > 12);
+    nodesEl.classList.toggle('packed', gifts.length > 18);
+  }
+
   function renderNodes() {
     nodesEl.textContent = '';
     gifts.forEach(createNode);
+    updateNodeDensity();
     positionNodes();
   }
 
@@ -1204,6 +1437,12 @@
     deleteGiftBtn.disabled = false;
   }
 
+  function updateFavoriteButton(gift) {
+    favoriteGiftBtn.classList.toggle('active', !!gift.favorite);
+    favoriteGiftBtn.textContent = gift.favorite ? '★ 已收藏' : '☆ 收藏礼物';
+    favoriteGiftBtn.disabled = false;
+  }
+
   function openGift(id) {
     const gift = gifts.find(g => g.id === id);
     if (!gift) return;
@@ -1216,6 +1455,19 @@
     giftHeading.textContent = isOwner
       ? (gift.source === 'visitor' ? '🎁 收到的访客礼物' : '🔐 你的私密礼物')
       : '🎁 你送出的礼物';
+    if (gift.source === 'visitor') {
+      giftFrom.hidden = false;
+      if (gift.senderName) {
+        giftFrom.textContent = isOwner ? '来自访客：' + gift.senderName : '署名：' + gift.senderName;
+      } else {
+        giftFrom.textContent = isOwner ? '来自一位神秘访客' : '来自你的一份祝福';
+      }
+    } else {
+      giftFrom.hidden = true;
+      giftFrom.textContent = '';
+    }
+    favoriteGiftBtn.hidden = !isOwner;
+    updateFavoriteButton(gift);
 
     if (gift.hasImage && gift.imageUrl) {
       // 直接显示云端返回的原始图片数据（data URL）：GIF 仍由浏览器原生播放。
@@ -1232,7 +1484,18 @@
 
     nodesEl.querySelectorAll('.node.opened').forEach(node => node.classList.remove('opened'));
     const node = Array.from(nodesEl.querySelectorAll('.node')).find(n => n.dataset.id === id);
-    if (node) node.classList.add('opened');
+    if (node) {
+      node.classList.add('opened');
+      const rect = node.getBoundingClientRect();
+      burst(rect.left + rect.width / 2, rect.top + rect.height / 2, {
+        count: 30,
+        speed: 185,
+        lift: 38,
+        gravity: 150,
+        colors: ['#ffd166', '#ff8ac4', '#7fe7ff', '#fff3b0', '#b9ff8a']
+      });
+    }
+    playChime(gift.source === 'visitor' && isOwner ? 'received' : 'open');
 
     // 重新触发进场动画（对动图只是缩放出现，不影响 GIF 播放）。
     modal.classList.remove('show');
@@ -1285,7 +1548,16 @@
     if (currentIndex >= 0) gifts.splice(currentIndex, 1);
     closeModal();
     const node = Array.from(nodesEl.querySelectorAll('.node')).find(n => n.dataset.id === id);
-    if (node) node.remove();
+    if (node) {
+      const rect = node.getBoundingClientRect();
+      burst(rect.left + rect.width / 2, rect.top + rect.height / 2, {
+        count: 16, speed: 105, lift: 12, gravity: 140,
+        colors: ['#d8edff', '#9dd8ff', '#ffffff']
+      });
+      node.remove();
+    }
+    updateNodeDensity();
+    playChime('delete');
     showToast('已删除这个礼物，空出的位置可以挂上新礼物');
   }
 
@@ -1303,6 +1575,49 @@
     const id = activeGiftId;
     resetDeleteButton();
     removeGift(id);
+  }
+
+  async function toggleFavorite() {
+    if (!isOwner || !activeGiftId) return;
+    const gift = gifts.find(g => g.id === activeGiftId);
+    if (!gift) return;
+    favoriteGiftBtn.disabled = true;
+    try {
+      const result = await rpc('sd_owner_toggle_favorite', { p_session: ownerSession, p_id: gift.id });
+      if (!result || !result.ok) {
+        favoriteGiftBtn.disabled = false;
+        if (result && result.error === 'unauthorized') {
+          closeModal();
+          await expireOwnerSession();
+        }
+        showToast(cloudErrorMessage(result && result.error));
+        return;
+      }
+      const updated = normalizeRemoteGift(result.gift);
+      gift.favorite = updated.favorite;
+      updateFavoriteButton(gift);
+      const node = Array.from(nodesEl.querySelectorAll('.node')).find(n => n.dataset.id === gift.id);
+      if (node) {
+        node.classList.toggle('favorite', gift.favorite);
+        if (gift.favorite) {
+          const rect = node.getBoundingClientRect();
+          burst(rect.left + rect.width / 2, rect.top + rect.height / 2, {
+            count: 14, speed: 95, lift: 20, gravity: 95, shape: 'star',
+            colors: ['#ffe27a', '#ffd166', '#fff3b0']
+          });
+        }
+      }
+      if (gift.favorite) {
+        playChime('favorite');
+        showToast(gift.source === 'visitor' ? '已收藏这份访客礼物，对方也会看到这颗小星星' : '已收藏这份礼物');
+      } else {
+        showToast('已取消收藏');
+      }
+    } catch (error) {
+      console.warn('收藏礼物失败：', error);
+      favoriteGiftBtn.disabled = false;
+      showToast('网络连接失败，收藏状态没有改变，请稍后重试');
+    }
   }
 
   // ---------- 选择 / 预览 / 添加图片 ----------
@@ -1423,14 +1738,17 @@
             p_text: message,
             p_emoji: emoji,
             p_image_base64: imageBase64,
-            p_image_mime: imageMime
+            p_image_mime: imageMime,
+            p_tone: selectedTone
           })
         : await rpc('sd_visitor_add_gift', {
             p_visitor_token: visitorToken,
             p_text: message,
             p_emoji: emoji,
             p_image_base64: imageBase64,
-            p_image_mime: imageMime
+            p_image_mime: imageMime,
+            p_tone: selectedTone,
+            p_sender_name: visitorName.value.trim()
           });
 
       if (!result || !result.ok) {
@@ -1451,7 +1769,14 @@
       const gift = normalizeRemoteGift(result.gift);
       gifts.push(gift);
       createNode(gift);
+      updateNodeDensity();
       positionNodes();
+      const addRect = addBtn.getBoundingClientRect();
+      burst(addRect.left + addRect.width / 2, addRect.top + addRect.height / 2, {
+        count: 36, speed: 235, lift: 130, gravity: 210, life: 1.15,
+        colors: ['#ffd166', '#ff6b6b', '#7fe7ff', '#b9ff8a', '#ff9bd2', '#fff3b0']
+      });
+      playChime('sent');
       giftInput.value = '';
       previewToken++;
       resetSelection();
@@ -1772,17 +2097,18 @@
   function drawStar(time) {
     const { cx, top, halfWidth } = tree;
     const R = Math.max(14, Math.min(24, halfWidth * 0.15));
-    const pulse = 0.92 + 0.08 * Math.sin(time * 2.1);
+    const pulse = (0.92 + 0.08 * Math.sin(time * 2.1)) * (1 + starBurst * 0.38);
     ctx.save();
     ctx.translate(cx, top - 2);
 
-    const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, R * 3.4);
+    const glowRadius = R * 3.4 * (1 + starBurst * 0.48);
+    const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, glowRadius);
     glow.addColorStop(0, 'rgba(255, 238, 150, .45)');
     glow.addColorStop(0.34, 'rgba(255, 210, 80, .16)');
     glow.addColorStop(1, 'rgba(255, 200, 60, 0)');
     ctx.fillStyle = glow;
     ctx.beginPath();
-    ctx.arc(0, 0, R * 3.4, 0, TAU);
+    ctx.arc(0, 0, glowRadius, 0, TAU);
     ctx.fill();
 
     ctx.save();
@@ -1836,6 +2162,214 @@
     ctx.globalAlpha = 1;
   }
 
+  // ---------- 音乐、礼物音效与互动粒子 ----------
+  const MELODY = [
+    329.63, 329.63, 329.63, 0, 329.63, 329.63, 329.63, 0,
+    329.63, 392.00, 261.63, 293.66, 329.63, 0, 0, 0,
+    349.23, 349.23, 349.23, 349.23, 349.23, 329.63, 329.63, 329.63, 329.63,
+    293.66, 293.66, 329.63, 293.66, 0, 392.00, 0, 0
+  ];
+
+  function ensureAudio() {
+    if (audioCtx) return audioCtx;
+    const AudioClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioClass) return null;
+    try {
+      audioCtx = new AudioClass();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.16;
+      masterGain.connect(audioCtx.destination);
+      return audioCtx;
+    } catch (_) {
+      audioCtx = null;
+      return null;
+    }
+  }
+
+  function playTone(freq, start, duration, volume, type) {
+    if (!audioOn || !audioCtx || !masterGain) return;
+    try {
+      const osc = audioCtx.createOscillator();
+      const env = audioCtx.createGain();
+      osc.type = type || 'sine';
+      osc.frequency.setValueAtTime(freq, start);
+      env.gain.setValueAtTime(0.0001, start);
+      env.gain.exponentialRampToValueAtTime(Math.max(0.0002, volume), start + 0.025);
+      env.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+      osc.connect(env);
+      env.connect(masterGain);
+      osc.start(start);
+      osc.stop(start + duration + 0.08);
+    } catch (_) { /* 忽略音频兼容问题 */ }
+  }
+
+  function playMelodyStep() {
+    if (!audioOn || !audioCtx) return;
+    const freq = MELODY[musicStep % MELODY.length];
+    if (freq) {
+      const now = audioCtx.currentTime + 0.02;
+      playTone(freq, now, 0.24, 0.68, 'sine');
+      playTone(freq * 2, now, 0.16, 0.13, 'triangle');
+    }
+    musicStep++;
+  }
+
+  function toggleAudio() {
+    if (!audioOn) {
+      const context = ensureAudio();
+      if (!context) {
+        showToast('当前浏览器不支持音乐播放');
+        return;
+      }
+      audioOn = true;
+      if (context.state === 'suspended') context.resume().catch(() => {});
+      musicStep = 0;
+      playMelodyStep();
+      clearInterval(musicTimer);
+      musicTimer = setInterval(playMelodyStep, 265);
+      musicBtn.textContent = '🎶';
+      musicBtn.classList.add('active');
+      musicBtn.title = '关闭音乐和音效';
+      musicBtn.setAttribute('aria-label', '关闭音乐和音效');
+      playChime('toggle');
+    } else {
+      audioOn = false;
+      clearInterval(musicTimer);
+      musicTimer = 0;
+      musicBtn.textContent = '🎵';
+      musicBtn.classList.remove('active');
+      musicBtn.title = '开启音乐和音效';
+      musicBtn.setAttribute('aria-label', '开启音乐和音效');
+    }
+  }
+
+  function playChime(kind) {
+    if (!audioOn || !audioCtx) return;
+    try { if (audioCtx.state === 'suspended') audioCtx.resume(); } catch (_) {}
+    const now = audioCtx.currentTime + 0.015;
+    const patterns = {
+      open: [[523.25, 0, .32, .5], [659.25, .085, .32, .48], [783.99, .17, .38, .52], [1046.5, .26, .5, .42]],
+      received: [[783.99, 0, .3, .45], [1046.5, .08, .3, .46], [1318.5, .16, .34, .46], [1567.98, .24, .55, .4]],
+      sent: [[659.25, 0, .24, .4], [783.99, .07, .26, .42], [1046.5, .14, .46, .42]],
+      delete: [[392.0, 0, .22, .35], [329.63, .09, .24, .34], [261.63, .18, .42, .3]],
+      favorite: [[880.0, 0, .24, .38], [1108.73, .07, .28, .42], [1318.5, .14, .42, .4]],
+      firework: [[1046.5, 0, .26, .35], [1318.5, .07, .3, .35], [1567.98, .14, .35, .33], [2093.0, .23, .6, .3], [1318.5, .38, .45, .27]],
+      toggle: [[659.25, 0, .25, .38], [880.0, .09, .38, .36]]
+    };
+    (patterns[kind] || patterns.open).forEach(note => {
+      playTone(note[0], now + note[1], note[2], note[3], kind === 'firework' ? 'triangle' : 'sine');
+      playTone(note[0] * 2, now + note[1], Math.min(0.18, note[2]), note[3] * 0.16, 'sine');
+    });
+  }
+
+  function burst(x, y, options) {
+    const opts = options || {};
+    const colors = opts.colors || ['#ffd166', '#ff6b6b', '#7fe7ff', '#b9ff8a', '#ff9bd2', '#fff3b0'];
+    const count = opts.count || 26;
+    for (let i = 0; i < count; i++) {
+      if (particles.length > 320) particles.shift();
+      const angle = Math.random() * TAU;
+      const speed = (opts.speed || 180) * (0.28 + Math.random() * 0.9);
+      const life = (opts.life || 0.9) * (0.72 + Math.random() * 0.42);
+      const shape = opts.shape || (Math.random() < 0.55 ? 'confetti' : (Math.random() < 0.8 ? 'spark' : 'circle'));
+      particles.push({
+        x, y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - (opts.lift ?? 28) * (0.5 + Math.random() * 0.7),
+        gravity: opts.gravity ?? 175,
+        drag: 0.985,
+        life, maxLife: life,
+        size: (opts.size || 1) * (1.8 + Math.random() * 3.0),
+        color: colors[Math.floor(Math.random() * colors.length)],
+        shape,
+        rotation: Math.random() * TAU,
+        spin: (Math.random() - 0.5) * 12
+      });
+    }
+  }
+
+  function updateAndDrawParticles(dt) {
+    if (!particles.length) return;
+    ctx.save();
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.life -= dt;
+      if (p.life <= 0) { particles.splice(i, 1); continue; }
+      p.vy += p.gravity * dt;
+      const damping = Math.pow(p.drag, dt * 60);
+      p.vx *= damping;
+      p.vy *= damping;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.rotation += p.spin * dt;
+      ctx.globalAlpha = Math.max(0, Math.min(1, p.life / Math.min(0.45, p.maxLife)));
+      if (p.shape === 'confetti') {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rotation);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.size * 0.58, -p.size * 0.32, p.size * 1.16, p.size * 0.64);
+        ctx.restore();
+      } else if (p.shape === 'star') {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rotation);
+        ctx.fillStyle = p.color;
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = 8;
+        ctx.beginPath();
+        for (let j = 0; j < 8; j++) {
+          const r = j % 2 ? p.size * 0.36 : p.size;
+          const angle = j * Math.PI / 4;
+          const px = Math.cos(angle) * r;
+          const py = Math.sin(angle) * r;
+          if (j === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      } else if (p.shape === 'spark') {
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * 0.4, 0, TAU);
+        ctx.fill();
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(p.x - p.size, p.y); ctx.lineTo(p.x + p.size, p.y);
+        ctx.moveTo(p.x, p.y - p.size); ctx.lineTo(p.x, p.y + p.size);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * 0.55, 0, TAU);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  function launchStarFireworks() {
+    if (!tree) return;
+    const { cx, top, halfWidth } = tree;
+    starBurst = 1;
+    playChime('firework');
+    const palettes = [
+      ['#7fe7ff', '#b8f4ff', '#5db9ff', '#ffffff'],
+      ['#ff8ac4', '#ffd1e8', '#ffe27a', '#ffffff'],
+      ['#ffd166', '#fff3b0', '#b9ff8a', '#ff9bd2']
+    ];
+    [0, 150, 300].forEach((delay, index) => {
+      setTimeout(() => {
+        burst(cx + (index - 1) * halfWidth * 0.46, top - 8 + (index % 2) * 19, {
+          count: 44, speed: 285, lift: 28, gravity: 138, life: 1.35, size: 1.1,
+          colors: palettes[index]
+        });
+      }, delay);
+    });
+    showToast('🎆 圣诞快乐！愿你被所有美好包围');
+  }
+
   function drawScene(time, dt) {
     ctx.clearRect(0, 0, view.w, view.h);
     drawStars(time);
@@ -1844,14 +2378,81 @@
     drawLights(time);
     drawStar(time);
     drawSnow(dt);
+    updateAndDrawParticles(dt);
   }
 
   let lastFrame = performance.now();
   function frame(now) {
     const dt = Math.min(0.05, Math.max(0, (now - lastFrame) / 1000));
     lastFrame = now;
+    starBurst = Math.max(0, starBurst - dt * 1.35);
     drawScene(now / 1000, dt);
     requestAnimationFrame(frame);
+  }
+
+  function setSelectedTone(tone) {
+    if (!TONES.includes(tone)) return;
+    selectedTone = tone;
+    tonePicker.querySelectorAll('.tone-dot').forEach(btn => {
+      const on = btn.dataset.tone === tone;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  async function copyShareLink(url) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(url);
+        return true;
+      }
+    } catch (_) { /* 尝试兼容旧浏览器 */ }
+    try {
+      const temp = document.createElement('textarea');
+      temp.value = url;
+      temp.style.position = 'fixed';
+      temp.style.opacity = '0';
+      document.body.appendChild(temp);
+      temp.select();
+      const ok = document.execCommand('copy');
+      temp.remove();
+      return ok;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  async function shareTree() {
+    const url = location.href.split('?')[0].split('#')[0];
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: '🎄 我的圣诞树',
+          text: '来我的圣诞树挂一份礼物吧，只有你自己能看到哦',
+          url
+        });
+        return;
+      } catch (error) {
+        if (error && error.name === 'AbortError') return;
+      }
+    }
+    const copied = await copyShareLink(url);
+    showToast(copied ? '链接已复制，去微信粘贴发给朋友吧 🔗' : '复制失败，请手动复制地址栏里的链接');
+  }
+
+  async function toggleFullscreen() {
+    try {
+      if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+      else await document.exitFullscreen();
+    } catch (_) {
+      showToast('当前浏览器不支持全屏，可以旋转手机横屏体验');
+    }
+  }
+
+  function updateFullscreenUI() {
+    const active = !!document.fullscreenElement;
+    fullscreenBtn.classList.toggle('active', active);
+    fullscreenBtn.title = active ? '退出全屏' : '全屏体验';
   }
 
   // ---------- 事件绑定 ----------
@@ -1881,6 +2482,47 @@
       event.preventDefault();
       addGift();
     }
+  });
+
+  musicBtn.addEventListener('click', toggleAudio);
+  shareBtn.addEventListener('click', shareTree);
+  fullscreenBtn.addEventListener('click', toggleFullscreen);
+  document.addEventListener('fullscreenchange', updateFullscreenUI);
+  tonePicker.addEventListener('click', event => {
+    const dot = event.target.closest('.tone-dot');
+    if (dot) setSelectedTone(dot.dataset.tone);
+  });
+  visitorName.addEventListener('input', () => {
+    writeStored(VISITOR_NAME_KEY, visitorName.value.trim().slice(0, 12));
+  });
+
+  cv.addEventListener('pointerdown', event => {
+    if (!tree) return;
+    const x = event.clientX;
+    const y = event.clientY;
+    const starRadius = Math.max(14, Math.min(24, tree.halfWidth * 0.15));
+    if (Math.hypot(x - tree.cx, y - (tree.top - 2)) <= starRadius * 2.5) {
+      launchStarFireworks();
+      return;
+    }
+    burst(x, y, {
+      count: event.pointerType === 'mouse' ? 20 : 14,
+      speed: 155, lift: 25, gravity: 150, life: 0.95
+    });
+  });
+  cv.addEventListener('pointermove', event => {
+    if (event.pointerType === 'touch' && event.buttons === 0) return;
+    const now = performance.now();
+    const dx = event.clientX - lastTrailX;
+    const dy = event.clientY - lastTrailY;
+    if (now - lastTrailTime < 40 || dx * dx + dy * dy < 30) return;
+    lastTrailTime = now;
+    lastTrailX = event.clientX;
+    lastTrailY = event.clientY;
+    burst(event.clientX, event.clientY, {
+      count: 1, speed: 18, lift: 2, gravity: 12, life: 0.58, size: 0.62,
+      colors: ['#fff3b0', '#ffe27a', '#d8edff', '#ffd1e8']
+    });
   });
 
   privacyBtn.addEventListener('click', () => {
@@ -1914,6 +2556,7 @@
 
   closeGift.addEventListener('click', closeModal);
   deleteGiftBtn.addEventListener('click', handleDeleteClick);
+  favoriteGiftBtn.addEventListener('click', toggleFavorite);
   modal.addEventListener('click', event => {
     if (event.target === modal) closeModal();
   });
@@ -1932,6 +2575,7 @@
     layout();
     ownerSession = readStored(OWNER_SESSION_KEY) || '';
     visitorToken = ensureVisitorToken();
+    visitorName.value = (readStored(VISITOR_NAME_KEY) || '').slice(0, 12);
     updateRoleUI();
 
     let ownerCheckFailed = false;
