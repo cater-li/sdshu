@@ -284,6 +284,28 @@
   }
   .card button:hover { transform: translateY(-2px); box-shadow: 0 10px 32px rgba(255, 180, 60, .6); }
   .card button:active { transform: scale(.96); }
+  .card .card-actions {
+    display: flex; align-items: center; justify-content: center;
+    flex-wrap: wrap; gap: 12px;
+  }
+  .card .delete-btn {
+    padding: 11px 20px;
+    background: rgba(255, 90, 90, .1);
+    color: #ffb3b3;
+    border: 1px solid rgba(255, 120, 120, .42);
+    font-weight: 600;
+    box-shadow: none;
+  }
+  .card .delete-btn:hover {
+    background: rgba(255, 90, 90, .2);
+    box-shadow: none;
+  }
+  .card .delete-btn.confirm {
+    background: rgba(220, 55, 70, .42);
+    border-color: rgba(255, 170, 170, .9);
+    color: #fff;
+    box-shadow: 0 0 22px rgba(255, 80, 100, .35);
+  }
 
   @media (max-width: 520px) {
     .card { padding: 28px 26px; }
@@ -360,7 +382,10 @@
     <img class="gift-img" id="giftImg" alt="礼物图片" hidden>
     <h2 id="giftHeading">🎄 送你的圣诞礼物</h2>
     <p id="giftText"></p>
-    <button id="closeGift" type="button">收下祝福</button>
+    <div class="card-actions">
+      <button id="deleteGift" class="delete-btn" type="button">删除礼物</button>
+      <button id="closeGift" type="button">收下祝福</button>
+    </div>
   </div>
 </div>
 
@@ -387,6 +412,7 @@
   const giftHeading = $('giftHeading');
   const giftText = $('giftText');
   const closeGift = $('closeGift');
+  const deleteGiftBtn = $('deleteGift');
   const toastEl = $('toast');
 
   const TAU = Math.PI * 2;
@@ -425,6 +451,8 @@
   let activeGiftId = null;
   let lastFocus = null;
   let toastTimer = 0;
+  let deleteArmed = false;
+  let deleteTimer = 0;
 
   // ---------- 浏览器存储 ----------
   // 动图原文件保存在 IndexedDB 里；显示时用 <img> + Blob URL，绝不经 canvas 重绘，
@@ -499,7 +527,7 @@
     const data = gifts.map(g => {
       const item = {
         id: g.id, text: g.text, emoji: g.emoji,
-        t: g.t, u: g.u, hasImage: !!g.hasImage
+        spot: g.spot, t: g.t, u: g.u, hasImage: !!g.hasImage
       };
       // 仅当 IndexedDB 不可用时，才退回把图片存进 localStorage。
       if (g.imageData) item.imageData = g.imageData;
@@ -532,6 +560,7 @@
         id: 'default-' + (index + 1),
         text: item.text,
         emoji: item.emoji,
+        spot: index,
         t: SPOTS[index].t,
         u: SPOTS[index].u,
         hasImage: false,
@@ -542,11 +571,21 @@
     }
 
     gifts = [];
+    const occupiedSpots = new Set();
     for (const item of saved.slice(0, MAX_GIFTS)) {
       if (!item || typeof item.id !== 'string' || typeof item.text !== 'string') continue;
-      const spot = SPOTS[gifts.length];
-      const t = Number.isFinite(item.t) ? item.t : spot.t;
-      const u = Number.isFinite(item.u) ? item.u : spot.u;
+      // 新数据直接记录 spot；旧数据用坐标找回它原来占的位置。
+      let spotIndex = -1;
+      if (Number.isInteger(item.spot) && item.spot >= 0 && item.spot < SPOTS.length && !occupiedSpots.has(item.spot)) {
+        spotIndex = item.spot;
+      } else if (Number.isFinite(item.t) && Number.isFinite(item.u)) {
+        spotIndex = SPOTS.findIndex((s, index) =>
+          !occupiedSpots.has(index) && Math.abs(s.t - item.t) < 0.002 && Math.abs(s.u - item.u) < 0.002);
+      }
+      if (spotIndex < 0) spotIndex = SPOTS.findIndex((_, index) => !occupiedSpots.has(index));
+      if (spotIndex < 0) break;
+      occupiedSpots.add(spotIndex);
+      const spot = SPOTS[spotIndex];
       const blob = storedImages.get(item.id);
       let imageUrl = '';
       if (blob instanceof Blob) {
@@ -558,11 +597,17 @@
         id: item.id,
         text: item.text,
         emoji: typeof item.emoji === 'string' && item.emoji ? item.emoji : '🎁',
-        t, u,
+        spot: spotIndex,
+        t: spot.t, u: spot.u,
         hasImage: !!imageUrl,
         imageUrl
       });
     }
+  }
+
+  function firstFreeSpot() {
+    const occupied = new Set(gifts.map(g => g.spot));
+    return SPOTS.findIndex((_, index) => !occupied.has(index));
   }
 
   // ---------- 小提示 / 输入框 ----------
@@ -639,12 +684,20 @@
   }
 
   // ---------- 弹窗 ----------
+  function resetDeleteButton() {
+    deleteArmed = false;
+    clearTimeout(deleteTimer);
+    deleteGiftBtn.classList.remove('confirm');
+    deleteGiftBtn.textContent = '删除礼物';
+  }
+
   function openGift(id) {
     const gift = gifts.find(g => g.id === id);
     if (!gift) return;
 
     activeGiftId = id;
     lastFocus = document.activeElement;
+    resetDeleteButton();
     giftText.textContent = gift.text;
     giftEmoji.textContent = gift.emoji || '🎁';
     giftHeading.textContent = '🎄 送你的圣诞礼物';
@@ -687,6 +740,44 @@
       giftEmoji.hidden = false;
     }, 340);
     if (lastFocus && typeof lastFocus.focus === 'function') lastFocus.focus({ preventScroll: true });
+  }
+
+  function removeGift(id) {
+    const index = gifts.findIndex(g => g.id === id);
+    if (index < 0) return;
+    const gift = gifts[index];
+    gifts.splice(index, 1);
+    const saved = saveGiftList();
+
+    // 等弹窗淡出后再释放图片，避免关闭动画里图片突然裂开。
+    const imageUrl = gift.imageUrl;
+    if (imageUrl && imageUrl.startsWith('blob:')) {
+      setTimeout(() => URL.revokeObjectURL(imageUrl), 420);
+    }
+    if (gift.hasImage) dbDelete(gift.id);
+
+    closeModal();
+    const node = Array.from(nodesEl.querySelectorAll('.node')).find(n => n.dataset.id === id);
+    if (node) node.remove();
+    showToast(saved
+      ? '已删除这个礼物，空出的位置可以挂上新礼物'
+      : '礼物已删除，但浏览器存储更新失败，刷新后可能恢复');
+  }
+
+  function handleDeleteClick() {
+    if (!activeGiftId) return;
+    if (!deleteArmed) {
+      // 第一次点击只是确认，3.5 秒内不再次点击就自动取消。
+      deleteArmed = true;
+      deleteGiftBtn.classList.add('confirm');
+      deleteGiftBtn.textContent = '再点一次确认删除';
+      clearTimeout(deleteTimer);
+      deleteTimer = setTimeout(resetDeleteButton, 3500);
+      return;
+    }
+    const id = activeGiftId;
+    resetDeleteButton();
+    removeGift(id);
   }
 
   // ---------- 选择 / 预览 / 添加图片 ----------
@@ -753,8 +844,9 @@
   }
 
   async function addGift() {
-    if (gifts.length >= MAX_GIFTS) {
-      showToast('树上已经挂满 12 份礼物啦');
+    const spotIndex = firstFreeSpot();
+    if (spotIndex < 0) {
+      showToast('树上已经挂满 ' + SPOTS.length + ' 份礼物啦，可以先删掉一个再挂');
       return;
     }
     const text = giftInput.value.trim();
@@ -766,12 +858,13 @@
     }
 
     addBtn.disabled = true;
-    const spot = SPOTS[gifts.length];
+    const spot = SPOTS[spotIndex];
     const id = 'gift-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
-    const emoji = EMOJIS[gifts.length % EMOJIS.length];
+    const emoji = EMOJIS[spotIndex % EMOJIS.length];
     const gift = {
       id, emoji,
       text: text || '收下这份小小的心意，愿你圣诞快乐、天天开心！',
+      spot: spotIndex,
       t: spot.t, u: spot.u,
       hasImage: false, imageUrl: ''
     };
@@ -934,19 +1027,21 @@
     ctx.globalAlpha = 1;
   }
 
-  function drawTreeBackdrop() {
+  function drawTreeBackdrop(time) {
     const { cx, top, height, halfWidth } = tree;
+    const hueA = 156 + 24 * Math.sin(time * 0.42);
+    const hueB = 184 + 26 * Math.sin(time * 0.42 + 1.35);
     ctx.save();
     const halo = ctx.createRadialGradient(cx, top + height * 0.55, halfWidth * 0.1, cx, top + height * 0.55, halfWidth * 2.25);
-    halo.addColorStop(0, 'rgba(56, 164, 116, .16)');
-    halo.addColorStop(0.5, 'rgba(30, 100, 92, .07)');
+    halo.addColorStop(0, 'hsla(' + hueA.toFixed(1) + ', 66%, 46%, .18)');
+    halo.addColorStop(0.5, 'hsla(' + hueB.toFixed(1) + ', 60%, 42%, .08)');
     halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = halo;
     ctx.fillRect(cx - halfWidth * 2.6, top - 50, halfWidth * 5.2, height + 170);
     ctx.restore();
   }
 
-  function drawTree() {
+  function drawTree(time) {
     const { cx, bottom, height: H, halfWidth: hw } = tree;
 
     // 树下的一圈柔和阴影，让树有“立在地上”的感觉。
@@ -990,10 +1085,15 @@
       ctx.shadowColor = 'rgba(0, 0, 0, .34)';
       ctx.shadowBlur = 18;
       ctx.shadowOffsetY = 8;
+      // 树冠底色在翠绿、青绿之间缓慢流动。
+      const phase = time * 0.62 + i * 0.72;
+      const hueTop = 150 + 27 * Math.sin(phase);
+      const hueMid = 158 + 29 * Math.sin(phase + 1.15);
+      const hueLow = 164 + 23 * Math.sin(phase + 2.1);
       const green = ctx.createLinearGradient(0, startY, 0, endY);
-      green.addColorStop(0, i % 2 ? '#155c43' : '#17634a');
-      green.addColorStop(0.55, '#0d4835');
-      green.addColorStop(1, '#082e24');
+      green.addColorStop(0, 'hsl(' + hueTop.toFixed(1) + ', 60%, 27%)');
+      green.addColorStop(0.55, 'hsl(' + hueMid.toFixed(1) + ', 64%, 19%)');
+      green.addColorStop(1, 'hsl(' + hueLow.toFixed(1) + ', 68%, 12%)');
       ctx.fillStyle = green;
       ctx.beginPath();
       ctx.moveTo(cx, startY);
@@ -1005,11 +1105,42 @@
         cx - tierHalf * 0.32, startY + (endY - startY) * 0.38, cx, startY);
       ctx.closePath();
       ctx.fill();
+
+      // 用流动的彩色光晕给这一层树冠染色，保留绿色底又能看到颜色变化。
+      ctx.shadowColor = 'transparent';
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
+      ctx.save();
+      ctx.clip();
+      ctx.globalCompositeOperation = 'screen';
+      const hueA = (time * 27 + i * 54 + 320) % 360;
+      const hueB = (hueA + 140) % 360;
+      const washX = cx + Math.sin(time * 0.55 + i * 1.05) * tierHalf * 0.62;
+      const washY = startY + (endY - startY) * (0.58 + 0.2 * Math.sin(time * 0.83 + i));
+      const washR = Math.max(24, tierHalf * 0.98);
+      const wash = ctx.createRadialGradient(washX, washY, 0, washX, washY, washR);
+      wash.addColorStop(0, 'hsla(' + hueA.toFixed(0) + ', 96%, 62%, .34)');
+      wash.addColorStop(0.45, 'hsla(' + hueA.toFixed(0) + ', 92%, 55%, .14)');
+      wash.addColorStop(1, 'hsla(' + hueA.toFixed(0) + ', 90%, 50%, 0)');
+      ctx.fillStyle = wash;
+      ctx.fillRect(cx - tierHalf * 1.1, startY, tierHalf * 2.2, endY - startY + H * 0.05);
+
+      const washX2 = cx + Math.sin(time * 0.68 + i * 1.3 + 2.2) * tierHalf * 0.64;
+      const washY2 = endY - (endY - startY) * (0.12 + 0.08 * Math.sin(time * 0.9 + i * 1.2));
+      const washR2 = Math.max(18, tierHalf * 0.7);
+      const wash2 = ctx.createRadialGradient(washX2, washY2, 0, washX2, washY2, washR2);
+      wash2.addColorStop(0, 'hsla(' + hueB.toFixed(0) + ', 95%, 60%, .25)');
+      wash2.addColorStop(0.5, 'hsla(' + hueB.toFixed(0) + ', 90%, 54%, .1)');
+      wash2.addColorStop(1, 'hsla(' + hueB.toFixed(0) + ', 90%, 50%, 0)');
+      ctx.fillStyle = wash2;
+      ctx.fillRect(cx - tierHalf * 1.1, startY, tierHalf * 2.2, endY - startY + H * 0.05);
+      ctx.restore();
       ctx.restore();
 
       // 枝层下缘的柔光勾边
       ctx.save();
-      ctx.strokeStyle = 'rgba(150, 236, 185, .14)';
+      const edgeHue = 156 + 38 * Math.sin(time * 0.7 + i * 0.6 + 1.2);
+      ctx.strokeStyle = 'hsla(' + edgeHue.toFixed(0) + ', 90%, 74%, .2)';
       ctx.lineWidth = Math.max(1, hw * 0.006);
       ctx.beginPath();
       ctx.moveTo(cx - tierHalf * 0.98, endY);
@@ -1137,8 +1268,8 @@
   function drawScene(time, dt) {
     ctx.clearRect(0, 0, view.w, view.h);
     drawStars(time);
-    drawTreeBackdrop();
-    drawTree();
+    drawTreeBackdrop(time);
+    drawTree(time);
     drawLights(time);
     drawStar(time);
     drawSnow(dt);
@@ -1154,8 +1285,8 @@
 
   // ---------- 事件绑定 ----------
   pickBtn.addEventListener('click', () => {
-    if (gifts.length >= MAX_GIFTS) {
-      showToast('树上已经挂满 12 份礼物啦');
+    if (firstFreeSpot() < 0) {
+      showToast('树上已经挂满 ' + SPOTS.length + ' 份礼物啦，可以先删掉一个再挂');
       return;
     }
     fileInput.click();
@@ -1182,6 +1313,7 @@
   });
 
   closeGift.addEventListener('click', closeModal);
+  deleteGiftBtn.addEventListener('click', handleDeleteClick);
   modal.addEventListener('click', event => {
     if (event.target === modal) closeModal();
   });
