@@ -395,6 +395,18 @@
   }
   .owner-card .submit-btn:hover { box-shadow: 0 10px 32px rgba(40, 180, 120, .5); }
   .owner-card button:disabled { opacity: .55; cursor: default; transform: none; }
+  .owner-card .owner-options {
+    display: flex; flex-direction: column; gap: 11px;
+    margin: 2px 0 14px;
+  }
+  .owner-card .owner-options button { width: 100%; }
+  .owner-card .delete-btn.logout-btn {
+    padding: 12px 20px; border-radius: 999px; font-size: 15px;
+  }
+  .owner-card .password-tip {
+    margin: -2px 0 12px; text-align: left;
+    color: rgba(205, 232, 255, .62); font-size: 12px; line-height: 1.55;
+  }
   @media (max-width: 520px) {
     .privacy-btn { top: 12px; right: 10px; padding: 7px 11px; font-size: 11px; }
     .hint { top: 53px; }
@@ -472,6 +484,38 @@
   </div>
 </div>
 
+<div class="modal" id="ownerSettingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsHeading" aria-hidden="true">
+  <div class="card owner-card">
+    <h2 id="settingsHeading">🔐 主人设置</h2>
+    <p>你正在主人私密模式。可以在这里修改主人密码，或者退出主人模式。</p>
+    <div class="owner-options">
+      <button id="openPasswordBtn" class="submit-btn" type="button">🔑 修改主人密码</button>
+      <button id="logoutOwnerBtn" class="delete-btn logout-btn" type="button">退出主人模式</button>
+    </div>
+    <div class="card-actions">
+      <button id="settingsClose" class="cancel-btn" type="button">关闭</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="passwordModal" role="dialog" aria-modal="true" aria-labelledby="passwordHeading" aria-hidden="true">
+  <div class="card owner-card">
+    <h2 id="passwordHeading">🔑 修改主人密码</h2>
+    <p>修改后旧密码立即失效，其他设备上的主人登录也会自动退出。</p>
+    <form id="passwordForm" autocomplete="off">
+      <input id="oldPass" type="password" placeholder="当前主人密码" autocomplete="current-password" aria-label="当前主人密码">
+      <input id="newPass" type="password" placeholder="新密码（至少 8 位）" autocomplete="new-password" maxlength="64" aria-label="新主人密码">
+      <input id="newPassConfirm" type="password" placeholder="再输入一次新密码" autocomplete="new-password" maxlength="64" aria-label="确认新主人密码">
+      <p class="password-tip">建议使用字母、数字和符号的组合，最长 64 个字符。</p>
+      <p class="owner-error" id="passwordError" role="alert"></p>
+      <div class="card-actions">
+        <button id="passwordCancel" class="cancel-btn" type="button">取消</button>
+        <button id="passwordSubmit" class="submit-btn" type="submit">保存新密码</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <script>
 (() => {
   'use strict';
@@ -503,6 +547,18 @@
   const ownerError = $('ownerError');
   const ownerCancel = $('ownerCancel');
   const ownerSubmit = $('ownerSubmit');
+  const ownerSettingsModal = $('ownerSettingsModal');
+  const openPasswordBtn = $('openPasswordBtn');
+  const logoutOwnerBtn = $('logoutOwnerBtn');
+  const settingsClose = $('settingsClose');
+  const passwordModal = $('passwordModal');
+  const passwordForm = $('passwordForm');
+  const oldPass = $('oldPass');
+  const newPass = $('newPass');
+  const newPassConfirm = $('newPassConfirm');
+  const passwordError = $('passwordError');
+  const passwordCancel = $('passwordCancel');
+  const passwordSubmit = $('passwordSubmit');
 
   const TAU = Math.PI * 2;
   const MAX_GIFTS = 12;
@@ -552,6 +608,8 @@
   let visitorToken = '';
   let isOwner = false;
   let ownerLastFocus = null;
+  let settingsLastFocus = null;
+  let passwordLastFocus = null;
 
   // ---------- 浏览器存储 ----------
   // 动图原文件保存在 IndexedDB 里；显示时用 <img> + Blob URL，绝不经 canvas 重绘，
@@ -650,6 +708,10 @@
   function cloudErrorMessage(code) {
     switch (code) {
       case 'invalid_credentials': return '主人密码不正确，请再试一次';
+      case 'invalid_old_password': return '当前主人密码不正确，请重新输入';
+      case 'password_too_short': return '新密码至少需要 8 位';
+      case 'password_too_long': return '新密码太长了，请控制在 64 个字符以内';
+      case 'password_same': return '新密码不能和当前密码相同';
       case 'unauthorized': return '主人登录已失效，请重新登录';
       case 'tree_full': return '树上已经挂满 12 份礼物啦，可以先删掉一个再挂';
       case 'image_too_large': return '图片太大了，请选择 3MB 以内的图片';
@@ -870,9 +932,9 @@
 
   // ---------- 身份 / 主人模式 ----------
   function updateRoleUI() {
-    privacyBtn.textContent = isOwner ? '🔒 私密中 · 退出' : '🔑 主人入口';
+    privacyBtn.textContent = isOwner ? '🔐 主人设置' : '🔑 主人入口';
     privacyBtn.classList.toggle('owner', isOwner);
-    privacyBtn.title = isOwner ? '当前是主人私密模式，点击退出' : '主人私密入口';
+    privacyBtn.title = isOwner ? '当前是主人私密模式，点击修改密码或退出' : '主人私密入口';
     hintEl.textContent = isOwner
       ? '🔒 主人模式 · 仅你可见 · 点小球拆开礼物'
       : '🎁 访客模式 · 你只能看到自己送的礼物 · 点小球查看';
@@ -939,6 +1001,110 @@
       console.warn('登录请求失败：', error);
       ownerError.textContent = '连接云端失败，请检查网络后重试';
       ownerSubmit.disabled = false;
+    }
+  }
+
+  function openOwnerSettings(keepLastFocus = false) {
+    if (!isOwner) return;
+    if (!keepLastFocus) settingsLastFocus = document.activeElement;
+    ownerSettingsModal.classList.add('show');
+    ownerSettingsModal.setAttribute('aria-hidden', 'false');
+    setTimeout(() => openPasswordBtn.focus({ preventScroll: true }), 80);
+  }
+
+  function closeOwnerSettings(restoreFocus = true) {
+    ownerSettingsModal.classList.remove('show');
+    ownerSettingsModal.setAttribute('aria-hidden', 'true');
+    if (restoreFocus && settingsLastFocus && typeof settingsLastFocus.focus === 'function') {
+      settingsLastFocus.focus({ preventScroll: true });
+    }
+  }
+
+  function openPasswordChange() {
+    passwordLastFocus = document.activeElement;
+    ownerSettingsModal.classList.remove('show');
+    ownerSettingsModal.setAttribute('aria-hidden', 'true');
+    oldPass.value = '';
+    newPass.value = '';
+    newPassConfirm.value = '';
+    passwordError.textContent = '';
+    passwordSubmit.disabled = false;
+    passwordModal.classList.add('show');
+    passwordModal.setAttribute('aria-hidden', 'false');
+    setTimeout(() => oldPass.focus({ preventScroll: true }), 80);
+  }
+
+  function closePasswordChange(returnToSettings = true) {
+    passwordModal.classList.remove('show');
+    passwordModal.setAttribute('aria-hidden', 'true');
+    oldPass.value = '';
+    newPass.value = '';
+    newPassConfirm.value = '';
+    passwordError.textContent = '';
+    passwordSubmit.disabled = false;
+    if (returnToSettings && isOwner) openOwnerSettings(true);
+  }
+
+  async function submitPasswordChange(event) {
+    if (event) event.preventDefault();
+    const currentPass = oldPass.value;
+    const nextPass = newPass.value;
+    const confirmPass = newPassConfirm.value;
+    if (!currentPass) {
+      passwordError.textContent = '请输入当前使用的主人密码';
+      oldPass.focus();
+      return;
+    }
+    if (nextPass.length < 8) {
+      passwordError.textContent = '新密码至少需要 8 位';
+      newPass.focus();
+      return;
+    }
+    if (new TextEncoder().encode(nextPass).length > 72) {
+      passwordError.textContent = '新密码太长了，请换一个短一点的密码';
+      newPass.focus();
+      return;
+    }
+    if (nextPass !== confirmPass) {
+      passwordError.textContent = '两次输入的新密码不一致';
+      newPassConfirm.focus();
+      return;
+    }
+    if (nextPass === currentPass) {
+      passwordError.textContent = '新密码不能和当前密码相同';
+      newPass.focus();
+      return;
+    }
+
+    passwordSubmit.disabled = true;
+    passwordError.textContent = '正在保存…';
+    try {
+      const result = await rpc('sd_owner_change_password', {
+        p_session: ownerSession,
+        p_old_pass: currentPass,
+        p_new_pass: nextPass
+      });
+      if (!result || !result.ok) {
+        passwordSubmit.disabled = false;
+        const code = result && result.error;
+        if (code === 'unauthorized') {
+          closePasswordChange(false);
+          closeOwnerSettings(false);
+          await expireOwnerSession();
+          showToast('主人登录已失效，请重新登录后再修改密码');
+          return;
+        }
+        passwordError.textContent = cloudErrorMessage(code);
+        if (code === 'invalid_old_password') oldPass.select();
+        return;
+      }
+      closePasswordChange(false);
+      privacyBtn.focus({ preventScroll: true });
+      showToast('主人密码已修改，其他设备上的主人登录已退出');
+    } catch (error) {
+      console.warn('修改主人密码失败：', error);
+      passwordSubmit.disabled = false;
+      passwordError.textContent = '连接云端失败，密码还没有修改，请稍后重试';
     }
   }
 
@@ -1717,11 +1883,9 @@
     }
   });
 
-  privacyBtn.addEventListener('click', async () => {
+  privacyBtn.addEventListener('click', () => {
     if (isOwner) {
-      if (window.confirm('退出主人模式后，你的私密礼物会被隐藏，只显示你作为访客送出的礼物。确定退出吗？')) {
-        await logoutOwner();
-      }
+      openOwnerSettings();
       return;
     }
     if (modal.classList.contains('show')) closeModal();
@@ -1732,6 +1896,21 @@
   ownerModal.addEventListener('click', event => {
     if (event.target === ownerModal) closeOwnerLogin();
   });
+  ownerSettingsModal.addEventListener('click', event => {
+    if (event.target === ownerSettingsModal) closeOwnerSettings();
+  });
+  settingsClose.addEventListener('click', () => closeOwnerSettings());
+  openPasswordBtn.addEventListener('click', openPasswordChange);
+  logoutOwnerBtn.addEventListener('click', async () => {
+    closeOwnerSettings(false);
+    await logoutOwner();
+    privacyBtn.focus({ preventScroll: true });
+  });
+  passwordForm.addEventListener('submit', submitPasswordChange);
+  passwordCancel.addEventListener('click', () => closePasswordChange(true));
+  passwordModal.addEventListener('click', event => {
+    if (event.target === passwordModal) closePasswordChange(true);
+  });
 
   closeGift.addEventListener('click', closeModal);
   deleteGiftBtn.addEventListener('click', handleDeleteClick);
@@ -1740,7 +1919,9 @@
   });
   document.addEventListener('keydown', event => {
     if (event.key !== 'Escape') return;
-    if (ownerModal.classList.contains('show')) closeOwnerLogin();
+    if (passwordModal.classList.contains('show')) closePasswordChange(true);
+    else if (ownerSettingsModal.classList.contains('show')) closeOwnerSettings();
+    else if (ownerModal.classList.contains('show')) closeOwnerLogin();
     else if (modal.classList.contains('show')) closeModal();
   });
   window.addEventListener('resize', layout);
